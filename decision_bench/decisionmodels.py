@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import base64
-import ipaddress
 import json
 import math
 import time
@@ -17,19 +16,8 @@ from .errors import CallError
 DEFAULT_BASE_URL = "https://api.decisionmodels.io/v1"
 
 
-def _is_loopback(host: str | None) -> bool:
-    if not host:
-        return False
-    if host == "localhost":
-        return True
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
 def base_url() -> str:
-    """Validated /v1 base URL (default: public Decision Models API; optional HTTPS or loopback override)."""
+    """Validated HTTPS base URL for the Decision Models API."""
     raw = (config.env_value("DECISIONMODELS_BASE_URL") or "").strip()
     if not raw:
         return DEFAULT_BASE_URL
@@ -42,10 +30,9 @@ def base_url() -> str:
     path = parsed.path.rstrip("/")
     if (not host or parsed.username is not None or parsed.password is not None
             or parsed.query or parsed.fragment or path not in ("", "/v1")
-            or parsed.scheme not in ("http", "https")
-            or (parsed.scheme == "http" and not _is_loopback(host))):
+            or parsed.scheme != "https"):
         raise CallError(
-            "DECISIONMODELS_BASE_URL must use HTTPS or loopback HTTP, with path empty or /v1, "
+            "DECISIONMODELS_BASE_URL must use HTTPS, with path empty or /v1, "
             "without credentials or query",
             status="config_invalid",
         )
@@ -57,12 +44,10 @@ def endpoint() -> str:
     return base_url() + "/systemone"
 
 
-def api_key(url: str | None = None) -> str | None:
-    """API key from DECISIONMODELS_API_KEY; required for remote endpoints, optional for loopback."""
-    target = url or endpoint()
+def api_key() -> str:
+    """Read the required Decision Models credential."""
     key = config.env_value("DECISIONMODELS_API_KEY")
-    host = urllib.parse.urlsplit(target).hostname
-    if not key and not _is_loopback(host):
+    if not key:
         raise CallError("DECISIONMODELS_API_KEY is not set; see .env.example", status="auth_missing")
     return key
 
@@ -95,7 +80,7 @@ def call(model, case, timeout, api_model=None):
             status="config_invalid",
         )
     url = base + ("/multimodal" if images else "/systemone")
-    key = api_key(url)
+    key = api_key()
 
     def redact(value):
         return openai_compat.redact(value, extra_secrets=(key,), extra_endpoints=(base, url))
@@ -116,11 +101,10 @@ def call(model, case, timeout, api_model=None):
         ]
 
     headers = {
+        "Authorization": f"Bearer {key}",
         "Content-Type": "application/json",
         "User-Agent": "DecisionBench (classification evaluation)",
     }
-    if key:
-        headers["Authorization"] = f"Bearer {key}"
     region = (model.get("request") or {}).get("region")
     if region:
         headers["S1-Region"] = str(region)
@@ -129,7 +113,7 @@ def call(model, case, timeout, api_model=None):
     started = time.perf_counter()
     try:
         with urllib.request.build_opener(openai_compat.NoRedirect).open(req, timeout=timeout) as response:
-            text = response.read().decode()
+            body = response.read()
             status = response.status
             resp_headers = {k.lower(): v for k, v in response.headers.items()}
     except urllib.error.HTTPError as e:
@@ -142,12 +126,13 @@ def call(model, case, timeout, api_model=None):
             raw={"status": e.code, "body": body},
             retryable=e.code in openai_compat.RETRYABLE,
             status=e.code,
-        ) from e
+        ) from None
     except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-        raise CallError(redact(str(e)), retryable=True, status="transport_error") from e
+        raise CallError(redact(str(e)), retryable=True, status="transport_error") from None
 
     adapter_ms = (time.perf_counter() - started) * 1000
     try:
+        text = body.decode()
         original = json.loads(text)
         raw = redact(original)
         text = json.dumps(raw, ensure_ascii=False) if raw != original else redact(text)
@@ -165,13 +150,24 @@ def call(model, case, timeout, api_model=None):
             status="model_fallback",
         )
 
+    header_model = resp_headers.get("s1-model")
+    body_model = original.get("model")
+    if ((header_model is None and body_model is None)
+            or (header_model is not None and header_model != model["model"])
+            or (body_model is not None and body_model != model["model"])):
+        raise CallError(
+            "Decision Models response did not confirm the requested model",
+            raw=raw,
+            status="model_mismatch",
+        )
+
     usage = raw.get("usage") or {}
     return {
         "raw": raw,
         "response": raw,
         "source": "native",
         "output_text": text,
-        "resolved_model": resp_headers.get("s1-model") or raw.get("model"),
+        "resolved_model": header_model or body_model,
         "http_status": status,
         "provider_duration_ms": _parse_latency_ms(resp_headers.get("s1-latency-ms")),
         "adapter_duration_ms": adapter_ms,

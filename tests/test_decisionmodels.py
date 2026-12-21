@@ -1,8 +1,10 @@
 """Offline unit tests for the Decision Models provider adapter and image-rate pricing."""
 import copy
+import io
 import json
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError, URLError
 
 from decision_bench import adapters, config, decisionmodels, openai_compat, runner
 from decision_bench.corpus import JUDGMENT_POLICY, public_input
@@ -48,23 +50,18 @@ class DecisionModelsAdapter(unittest.TestCase):
             with self.assertRaises(CallError) as cm:
                 runner.preflight(self.model())
             self.assertEqual(cm.exception.status, "auth_missing")
-        for ok in ("https://dm.example.com", "https://dm.example.com/v1/",
-                   "http://localhost:18443/v1", "http://127.0.0.1:18443/v1", "http://[::1]:18443"):
+        for ok in ("https://dm.example.com", "https://dm.example.com/v1/"):
             with self.subTest(ok=ok), fixtures.repo({"DECISIONMODELS_BASE_URL": ok,
                                                      "DECISIONMODELS_API_KEY": fixtures.FAKE_KEY}):
                 self.assertTrue(decisionmodels.endpoint().endswith("/v1/systemone"))
-        for bad in ("http://remote.example.com/v1", "https://user:pass@dm.example.com/v1",
+        for bad in ("http://remote.example.com/v1", "http://127.0.0.1:18443/v1",
+                    "https://user:pass@dm.example.com/v1",
                     "https://dm.example.com/v1?k=v", "https://dm.example.com/v1#frag",
                     "https://dm.example.com/other", "https://dm.example.com:bad/v1"):
             with self.subTest(bad=bad), fixtures.repo({"DECISIONMODELS_BASE_URL": bad}):
                 with self.assertRaises(CallError) as cm:
                     decisionmodels.endpoint()
                 self.assertEqual(cm.exception.status, "config_invalid")
-
-    def test_loopback_allows_omitting_api_key_for_local_relay(self):
-        with fixtures.repo({"DECISIONMODELS_BASE_URL": "http://127.0.0.1:18443/v1"}):
-            runner.preflight(self.model())
-            self.assertIsNone(decisionmodels.api_key())
 
     def test_text_row_calls_systemone_with_region_and_records_latency(self):
         model = self.model()
@@ -97,18 +94,19 @@ class DecisionModelsAdapter(unittest.TestCase):
         model = self.model()
         case = fixtures.ROWS[0]
         reply = {"model": "reax-1.5", "answers": {}, "usage": {"input_tokens": 600, "output_tokens": 0}}
-        with fixtures.repo({"DECISIONMODELS_BASE_URL": "http://127.0.0.1:18443/v1"}), \
+        with fixtures.repo({"DECISIONMODELS_API_KEY": fixtures.FAKE_KEY}), \
                 patch.object(decisionmodels, "image_assets", return_value=[("image/png", b"\x89PNGdata")]), \
                 patch.object(decisionmodels.urllib.request, "build_opener") as transport:
             _mock_response(transport, reply, headers={"S1-Latency-Ms": "120.0"})
             actual = adapters.call(model, case, 30)
         request = transport.return_value.open.call_args.args[0]
-        self.assertEqual(request.full_url, "http://127.0.0.1:18443/v1/multimodal")
-        self.assertIsNone(request.get_header("Authorization"))
+        self.assertEqual(request.full_url, "https://api.decisionmodels.io/v1/multimodal")
+        self.assertEqual(request.get_header("Authorization"), f"Bearer {fixtures.FAKE_KEY}")
         sent = json.loads(request.data)
         self.assertEqual(len(sent["images"]), 1)
         self.assertTrue(sent["images"][0].startswith("data:image/png;base64,"))
         self.assertEqual(actual["images_sent"], 1)
+        self.assertEqual(actual["resolved_model"], "reax-1.5")
         self.assertIn("base64 omitted", actual["payload"]["images"][0])
         self.assertNotIn("iVBOR", json.dumps(actual["payload"]))
 
@@ -135,6 +133,72 @@ class DecisionModelsAdapter(unittest.TestCase):
                         adapters.call(self.model(), case, 10)
                     self.assertEqual(cm3.exception.status, "model_fallback")
                     self.assertFalse(cm3.exception.retryable)
+
+    def test_rejects_missing_or_mismatched_response_model(self):
+        examples = [
+            ({}, {}),
+            ({"model": "other"}, {}),
+            ({}, {"S1-Model": "other"}),
+            ({"model": "other"}, {"S1-Model": "reax-1.5"}),
+            ({"model": "reax-1.5"}, {"S1-Model": "other"}),
+        ]
+        with fixtures.repo({"DECISIONMODELS_API_KEY": fixtures.FAKE_KEY}), \
+                patch.object(decisionmodels.urllib.request, "build_opener") as transport:
+            for body, headers in examples:
+                with self.subTest(body=body, headers=headers):
+                    _mock_response(transport, {"answers": {}, **body}, headers=headers)
+                    with self.assertRaises(CallError) as cm:
+                        adapters.call(self.model(), fixtures.ROWS[0], 10)
+                    self.assertEqual(cm.exception.status, "model_mismatch")
+                    self.assertFalse(cm.exception.retryable)
+            _mock_response(transport, {"answers": {}}, headers={"S1-Model": "reax-1.5"})
+            result = adapters.call(self.model(), fixtures.ROWS[0], 10)
+            self.assertEqual(result["resolved_model"], "reax-1.5")
+
+    def test_http_error_redacts_key(self):
+        key = fixtures.FAKE_KEY
+        url = decisionmodels.DEFAULT_BASE_URL + "/systemone"
+        with fixtures.repo({"DECISIONMODELS_API_KEY": key}), \
+                patch.object(decisionmodels.urllib.request, "build_opener") as transport:
+            transport.return_value.open.side_effect = HTTPError(
+                url, 503, "Unavailable", {}, io.BytesIO(f"echo {key}".encode())
+            )
+            with self.assertRaises(CallError) as cm:
+                adapters.call(self.model(), fixtures.ROWS[0], 10)
+        self.assertEqual(cm.exception.status, 503)
+        self.assertTrue(cm.exception.retryable)
+        self.assertEqual(cm.exception.raw["body"], "echo [REDACTED]")
+        self.assertNotIn(key, str(cm.exception))
+
+    def test_non_json_or_invalid_utf8_response(self):
+        with fixtures.repo({"DECISIONMODELS_API_KEY": fixtures.FAKE_KEY}), \
+                patch.object(decisionmodels.urllib.request, "build_opener") as transport:
+            response = _mock_response(transport, {})
+            for body in (b"<html>not JSON</html>", b"\xff"):
+                with self.subTest(body=body):
+                    response.read.return_value = body
+                    with self.assertRaises(CallError) as cm:
+                        adapters.call(self.model(), fixtures.ROWS[0], 10)
+                    self.assertEqual(cm.exception.status, "invalid_transport_output")
+
+    def test_transport_error_is_retryable(self):
+        with fixtures.repo({"DECISIONMODELS_API_KEY": fixtures.FAKE_KEY}), \
+                patch.object(decisionmodels.urllib.request, "build_opener") as transport:
+            transport.return_value.open.side_effect = URLError("unreachable")
+            with self.assertRaises(CallError) as cm:
+                adapters.call(self.model(), fixtures.ROWS[0], 10)
+        self.assertEqual(cm.exception.status, "transport_error")
+        self.assertTrue(cm.exception.retryable)
+
+    def test_invalid_region_and_image_price_are_rejected(self):
+        for region in ("", " ", 42):
+            with self.subTest(region=region), self.assertRaisesRegex(config.ConfigError, "region"):
+                config._check_model(self.model(request={"region": region}))
+        for price in (-1, "0.285", True, float("nan")):
+            with self.subTest(price=price), self.assertRaisesRegex(config.ConfigError, "image_input_per_mtok"):
+                model = self.model()
+                model["pricing"]["image_input_per_mtok"] = price
+                config._check_model(model)
 
     def test_credentials_are_redacted_and_stripped_from_cli_env(self):
         key = fixtures.FAKE_KEY

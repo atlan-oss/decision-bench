@@ -143,7 +143,8 @@ def preflight(model):
         endpoint()
     elif provider == "decisionmodels":
         from .decisionmodels import endpoint, api_key
-        api_key(endpoint())
+        endpoint()
+        api_key()
     elif provider == "openai-compatible":
         openai_compat.api_key(openai_compat.base_url())
     elif provider == "openrouter-decisions":
