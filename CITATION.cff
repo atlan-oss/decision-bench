@@ -6,5 +6,5 @@ authors:
   - name: "Decision Bench contributors"
 version: "1.0"
 license: MIT
-repository-code: "https://github.com/atlanai/decision-bench"
-url: "https://github.com/atlanai/decision-bench"
+repository-code: "https://github.com/atlan-oss/decision-bench"
+url: "https://github.com/atlan-oss/decision-bench"
