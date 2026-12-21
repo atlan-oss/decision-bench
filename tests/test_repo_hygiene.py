@@ -38,10 +38,10 @@ class RepoHygiene(unittest.TestCase):
             self.assertTrue(check_secrets.scan_text("README.md", url), url)
 
     def test_only_this_public_repository_is_exempt_from_company_url_rule(self):
-        base = "https://github.com/at" + "lanai/decision-bench"
+        base = "https://github.com/at" + "lan-oss/decision-bench"
         self.assertEqual(check_secrets.scan_text("README.md", base + "/issues"), [])
         for url in (base + "-private", base + "/../private", base.replace("github.com", "github.com.evil.test"),
-                    base.replace("decision-bench", "private-repo")):
+                    base.replace("decision-bench", "private-repo"), base.replace("-oss", "ai")):
             self.assertTrue(check_secrets.scan_text("README.md", url), url)
 
     def test_scanner_finds_nothing_in_the_repository(self):
