@@ -141,8 +141,8 @@ def call(model, case, timeout, api_model=None):
     if not isinstance(raw, dict):
         raise CallError("Decision Models returned JSON that is not an object", raw=raw, status="invalid_transport_output")
 
-    fallback_from = raw.get("fallback_from") or resp_headers.get("s1-fallback-from")
-    if fallback_from:
+    if (original.get("model_fallback") or original.get("fallback_from")
+            or resp_headers.get("s1-model-fallback") or resp_headers.get("s1-fallback-from")):
         raise CallError(
             "Decision Models returned a fallback model response; silent substitution is not allowed",
             raw=raw,

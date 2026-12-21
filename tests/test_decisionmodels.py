@@ -126,6 +126,9 @@ class DecisionModelsAdapter(unittest.TestCase):
             for reply, hdrs in [
                 ({"model": "other", "fallback_from": "reax-1.5", "answers": {}}, {}),
                 ({"model": "other", "answers": {}}, {"S1-Fallback-From": "reax-1.5"}),
+                ({"model": "reax-1.5", "model_fallback": {"requested": "other"}, "answers": {}}, {}),
+                ({"model": "reax-1.5", "answers": {}},
+                 {"S1-Model-Fallback": "requested=other; served=reax-1.5"}),
             ]:
                 with patch.object(decisionmodels.urllib.request, "build_opener") as transport:
                     _mock_response(transport, reply, headers=hdrs)
