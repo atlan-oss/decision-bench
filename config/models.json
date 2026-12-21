@@ -1150,7 +1150,7 @@
         "as_of": "2026-12-19",
         "note": "EU tier list rates: $0.041/1M input tokens for text requests (/v1/systemone) and $0.285/1M input tokens for image requests (/v1/multimodal); output tokens are free."
       },
-      "notes": "Decision Models hosted API (Hosting in EU), native choice probabilities for text (/v1/systemone) and images (/v1/multimodal, 1 image per request); no model fallback. Open weights at huggingface.co/decisionmodels/REAX-1.5 (revision 2313ffadf13508bbd6ff0683b36903560fbe753c)."
+      "notes": "Closed hosted Decision Models configuration (Hosting in EU). The benchmark evaluates native choice probabilities for text and images with automatic model fallback disabled. Verification API access is available by invitation on request via info@decisionmodels.io."
     }
   ],
   "logos": {
