@@ -63,9 +63,10 @@ def public_repository_url(value):
         return True
     if parsed.scheme == "https" and parsed.netloc == "x.com":
         return parsed.path == "/rohan" + "atlan/article/2103188107143307541"
-    repository = "/at" + "lanai/decision-bench"
+    repository = "/at" + "lan-oss/decision-bench"
     if parsed.netloc == "huggingface.co":
-        repository = "/datasets" + repository
+        # The Hugging Face dataset keeps its original namespace.
+        repository = "/datasets/at" + "lanai/decision-bench"
     return (parsed.scheme == "https" and parsed.netloc in {"github.com", "huggingface.co"}
             and ".." not in parsed.path.split("/")
             and (parsed.path == repository or parsed.path.startswith(repository + "/")))
