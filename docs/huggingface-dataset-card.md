@@ -29,7 +29,7 @@ An open benchmark for how accurately, quickly, and cheaply language models make 
 
 **1,071 rows · 35 tasks · 11 use cases · 36 public source datasets**
 
-[Leaderboard](https://decisionbench.ai/) · [Code and evaluation harness](https://github.com/atlanai/decision-bench) · [Protocol](docs/protocol.md) · [Task catalog](docs/tasks.md)
+[Leaderboard](https://decisionbench.ai/) · [Code and evaluation harness](https://github.com/atlan-oss/decision-bench) · [Protocol](docs/protocol.md) · [Task catalog](docs/tasks.md)
 
 ## Background and analysis
 
@@ -57,7 +57,7 @@ questions = json.loads(row["questions"])
 
 The viewer export stores `state`, `questions`, `source`, and `assets` as JSON strings so heterogeneous evidence and variable option keys load consistently. Other fields retain their original types. Decode these four fields with `json.loads` to recover the original row objects. Asset paths are relative to this repository root.
 
-The original corpus is preserved byte-for-byte at `data/corpus/bench-v4/cases.jsonl`. Use the [official harness](https://github.com/atlanai/decision-bench) for comparable evaluations; passing the entire dataset row to a model leaks the answers. Gold choices, rationales, provenance, and source metadata must be withheld from model inputs.
+The original corpus is preserved byte-for-byte at `data/corpus/bench-v4/cases.jsonl`. Use the [official harness](https://github.com/atlan-oss/decision-bench) for comparable evaluations; passing the entire dataset row to a model leaks the answers. Gold choices, rationales, provenance, and source metadata must be withheld from model inputs.
 
 ## Version and reproducibility
 
@@ -76,7 +76,7 @@ The corpus includes public complaints, contracts, filings, toxicity examples, an
 
 ## Limitations
 
-Public datasets may appear in model training data. Small accuracy differences may be sampling noise. Text-only and vision runs receive different available modalities; consult the [viewer scoring policy](https://github.com/atlanai/decision-bench/blob/main/docs/viewer-scoring.md). Latency includes retries and network or CLI overhead; cost can be provider-reported or estimated, and unknown cost remains unknown. These tasks do not establish reliability in production or suitability for high-stakes decisions.
+Public datasets may appear in model training data. Small accuracy differences may be sampling noise. Text-only and vision runs receive different available modalities; consult the [viewer scoring policy](https://github.com/atlan-oss/decision-bench/blob/main/docs/viewer-scoring.md). Latency includes retries and network or CLI overhead; cost can be provider-reported or estimated, and unknown cost remains unknown. These tasks do not establish reliability in production or suitability for high-stakes decisions.
 
 ## Citation
 
