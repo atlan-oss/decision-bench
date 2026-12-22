@@ -38,10 +38,12 @@ class RepoHygiene(unittest.TestCase):
             self.assertTrue(check_secrets.scan_text("README.md", url), url)
 
     def test_only_this_public_repository_is_exempt_from_company_url_rule(self):
-        base = "https://github.com/at" + "lanai/decision-bench"
+        base = "https://github.com/at" + "lan-oss/decision-bench"
         self.assertEqual(check_secrets.scan_text("README.md", base + "/issues"), [])
         for url in (base + "-private", base + "/../private", base.replace("github.com", "github.com.evil.test"),
-                    base.replace("decision-bench", "private-repo")):
+                    base.replace("decision-bench", "private-repo"),
+                    "https://github.com/at" + "lanai/decision-bench",
+                    "https://github.com/datasets/at" + "lanai/decision-bench"):
             self.assertTrue(check_secrets.scan_text("README.md", url), url)
 
     def test_scanner_finds_nothing_in_the_repository(self):
@@ -53,7 +55,8 @@ class RepoHygiene(unittest.TestCase):
         self.assertEqual(check_secrets.scan_text("README.md", base), [])
         self.assertEqual(check_secrets.scan_text("README.md", base + "/blob/main/DATA_LICENSE.md"), [])
         for url in (base + "-private", base + "/../private", base.replace("decision-bench", "private"),
-                    base.replace("huggingface.co", "huggingface.co.evil.test")):
+                    base.replace("huggingface.co", "huggingface.co.evil.test"),
+                    "https://huggingface.co/datasets/at" + "lan-oss/decision-bench"):
             self.assertTrue(check_secrets.scan_text("README.md", url), url)
 
     def test_no_internal_host_company_url_or_home_path_in_committed_text(self):
