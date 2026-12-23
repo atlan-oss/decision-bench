@@ -20,12 +20,11 @@ const Review = lazy(() => import('@/pages/review').then(m => ({default: m.Review
 
 const TITLES = {home: 'Leaderboard', tasks: 'Tasks', models: 'Models', compare: 'Compare', data: 'Data', methodology: 'Methodology', review: 'Review'};
 
-/* CSS ships precompiled. Reveal content after layout, without waiting for fonts or a decorative timer. */
-const boot = (msg, f) => window.dbBoot?.(msg, f);
+/* CSS ships precompiled. The page-shaped placeholder in index.html stays until the results are in, then fades out
+   after layout, without waiting for fonts or a decorative timer. */
 function hideBoot() {
   const el = document.getElementById('boot');
   if (!el || el.dataset.done != null) return;
-  boot('Ready', 1);
   el.dataset.done = '';
   setTimeout(() => el.remove(), 200);
 }
@@ -35,13 +34,10 @@ function useBench() {
   useEffect(() => {
     (async () => {
       try {
-        boot('Fetching the results', .25);
         const [json, ds] = await Promise.all([
           fetch('viewer.json', {cache: 'no-cache', signal: AbortSignal.timeout(30000)}).then(res => res.status === 404 ? fetch('data.json', {cache: 'no-cache', signal: AbortSignal.timeout(30000)}) : res).then(res => { if (!res.ok) throw Error('Results unavailable'); return res.json(); }),
           fetch('datasets.json', {cache: 'no-cache', signal: AbortSignal.timeout(10000)}).then(res => res.ok ? res.json() : null).catch(() => null),
         ]);
-        boot('Scoring every model', .6);
-        await new Promise(r => setTimeout(r));
         init(json, ds); setState({ready: true, error: null});
       } catch { setState({ready: false, error: 'The benchmark could not be loaded. Please try again.'}); }
     })();

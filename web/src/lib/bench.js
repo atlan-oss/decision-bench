@@ -204,13 +204,17 @@ function rankStats(models, tasks, focus = null) {
   const gaps = models.map(() => new Map());
   for (const p of pairs) {
     const c = Math.max(crit[p.i], crit[p.j]), s = side(p, p.i, c), spread = p.se > 0;
-    const g = {gap: -p.d, lo: spread ? -p.d - c * p.se : null, hi: spread ? -p.d + c * p.se : null, rows: p.rows, wins: p.jWins, losses: p.iWins, call: s > 0 ? 'behind' : s < 0 ? 'ahead' : 'close'};
+    const g = {gap: nz(-p.d), lo: spread ? nz(-p.d - c * p.se) : null, hi: spread ? nz(-p.d + c * p.se) : null, rows: p.rows, wins: p.jWins, losses: p.iWins, call: s > 0 ? 'behind' : s < 0 ? 'ahead' : 'close'};
     gaps[p.i].set(p.j, g);
-    gaps[p.j].set(p.i, {...g, gap: -g.gap, lo: spread ? -g.hi : null, hi: spread ? -g.lo : null, wins: g.losses, losses: g.wins, call: FLIP[g.call]});
+    gaps[p.j].set(p.i, flipGap(g));
   }
   return {spreads, gaps};
 }
 const FLIP = {ahead: 'behind', behind: 'ahead', close: 'close'};
+/* x + 0 turns -0 into 0: JSON cannot hold -0, so the gaps stored in viewer.json (see defaultRankViews) would
+   otherwise come back with a tie's sign flipped. pp() shows both as +0.0. */
+const nz = x => x + 0;
+const flipGap = g => ({...g, gap: nz(-g.gap), lo: g.hi == null ? null : nz(-g.hi), hi: g.lo == null ? null : nz(-g.lo), wins: g.losses, losses: g.wins, call: FLIP[g.call]});
 /* How a gap reads on the site: the cell word, the full verdict, and its colour. */
 export const CALLS = {ahead: {word: 'Ahead', long: 'Reliably ahead', tone: 'text-good'}, behind: {word: 'Behind', long: 'Reliably behind', tone: 'text-bad'}, close: {word: 'Too close', long: 'Too close to call', tone: 'text-foreground'}};
 function sd(values) {
@@ -236,6 +240,32 @@ function rankView(runs, cases) {
   return out;
 }
 export const ranks = (runs, cases) => rankView(runs, cases).ranks;
+/* The default leaderboard's ranks and gaps are the same for every visitor, so the build draws them once
+   (scripts/build-ranks.mjs) and viewer.json carries them as rank_views. A view is its cache key, its run ids, each
+   run's [best, worst] and, for each pair i < j, [i, j, gap, lo, hi, rows, wins, losses, call] as gaps[i].get(j) holds
+   it; gaps[j].get(i) is that flipped. Any other view, or a viewer.json without them, is drawn in the browser. */
+const CALL_CODES = ['ahead', 'behind', 'close'];
+export function defaultRankViews() {
+  const cases = rowsInOrder();
+  rankView(evaluated(RUNS, cases), cases);
+  return [...rankCache].map(([key, {ranks, gaps}]) => {
+    const ids = [...ranks.keys()], at = new Map(ids.map((id, i) => [id, i])), pairs = [];
+    ids.forEach((a, i) => { for (const [b, g] of gaps.get(a)) if (at.get(b) > i) pairs.push([i, at.get(b), g.gap, g.lo, g.hi, g.rows, g.wins, g.losses, CALL_CODES.indexOf(g.call)]); });
+    return {key, runs: ids, spreads: [...ranks.values()], pairs};
+  });
+}
+function seedRankViews(views) {
+  for (const {key, runs, spreads, pairs} of views || []) {
+    const gaps = runs.map(() => new Map());
+    for (const [i, j, gap, lo, hi, rows, wins, losses, call] of pairs) {
+      const g = {gap, lo, hi, rows, wins, losses, call: CALL_CODES[call]};
+      gaps[i].set(j, g);
+      gaps[j].set(i, flipGap(g));
+    }
+    rankCache.set(key, {ranks: new Map(runs.map((id, i) => [id, spreads[i]])),
+      gaps: new Map(runs.map((id, i) => [id, new Map([...gaps[i]].map(([j, g]) => [runs[j], g]))]))});
+  }
+}
 /* Every other run's gap to the reference run, keyed by run id; empty when the reference has no scored rows here. */
 export const versus = (runs, cases, refId) => rankView(runs, cases).gaps.get(refId) || new Map();
 /* Run a against run b, the same as versus(runs, cases, b).get(a), drawing only the pairs that involve a or b. */
@@ -285,7 +315,24 @@ export function caseStats(c) {
   const st = {n, ok, wrong, picks, dots}; statCache.set(c.id, st); return st;
 }
 
+/* viewer.json (viewer_format 2) packs each run's results as positional rows; see decision_bench/viewer.py. Expand
+   them to the published result shape, taking question_id, type, gold and the label's text from the row's question. */
+export function expandResults(json) {
+  const out = [...(json.results || [])];
+  for (const {run_id, rows} of json.result_runs || []) for (const [ci, status, error, duration_ms, cost_usd, input, output, attempt_count, images_sent, scores, extra] of rows) {
+    const c = json.cases[ci], questions = c.questions || [];
+    out.push({run_id, case_id: c.id, status: status === 0 ? 'ok' : status, error, duration_ms, cost_usd, tokens: {input, output}, attempt_count, images_sent,
+      scores: scores.map(([ref, correct, confidence, brier, more], i) => {
+        const q = questions[i] || {}, options = Object.keys(q.options || {});
+        return {question_id: q.id, type: q.type, gold: q.gold, label: typeof ref === 'number' ? options[ref] : ref === null ? null : ref.v,
+          correct: correct === null ? null : correct === 1, confidence, brier, ...more};
+      }), ...extra});
+  }
+  return out;
+}
+
 export function init(json, datasetsDoc) {
+  if (json.result_runs) json = {...json, results: expandResults(json)};
   data = json; MODELS = {}; ORDER = [];
   for (const m of data.models || []) registerModel(m, true);
   for (const r of data.runs || []) registerModel({...(r.model || {}), id: keyOf(r)}, false);
@@ -307,6 +354,8 @@ export function init(json, datasetsDoc) {
   const acc = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).accuracy]));
   ORDER.sort((a, b) => (acc.get(b) ?? -1) - (acc.get(a) ?? -1));
   RUNS.sort(byOrder);
+  /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
+  if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }
 
 /* Load a row once, sharing concurrent requests. Mutate indexed objects so existing
