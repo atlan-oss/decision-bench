@@ -50,6 +50,28 @@
       "completed_at": "2026-10-13T17:05:19.522936+00:00"
     },
     {
+      "model_id": "reax-1.5",
+      "label": "REAX 1.5",
+      "vendor": "Decision Models",
+      "provider": "decisionmodels",
+      "api_model": "reax-1.5",
+      "accuracy": 0.9486461251167133,
+      "wilson95": [
+        0.9337501427336912,
+        0.960335088057525
+      ],
+      "correct": 1016,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": 0.058289671,
+      "cost_coverage": 1.0,
+      "cost_per_1000_rows_usd": 0.054425463118580764,
+      "latency_p50_ms": 824.4314999319613,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-21T20:40:10.030660+00:00"
+    },
+    {
       "model_id": "gemini-decision-2",
       "label": "Gemini Decision 2",
       "vendor": "Google",
