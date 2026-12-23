@@ -16,11 +16,14 @@ test('source entry uses compiled CSS and no browser Tailwind compiler', () => {
 });
 test('generated viewer defers record bodies and is smaller than complete data', {skip: !existsSync(new URL('../site/viewer.json', root))}, () => {
   const viewer = read('../site/viewer.json'), full = read('../site/data.json');
-  assert(gzipSync(viewer).length < gzipSync(full).length * .75);
+  assert(gzipSync(viewer).length < gzipSync(full).length * .25);
   const index = JSON.parse(viewer), source = JSON.parse(full);
   assert.equal(index.cases.length, source.cases.length);
-  assert.equal(index.results.length, source.results.length);
-  assert.deepEqual(index.runs, source.runs);
+  assert.equal(index.result_runs.reduce((n, r) => n + r.rows.length, 0) + index.results.length, source.results.length);
+  // Runs keep everything except the metrics the viewer recomputes and the run's list of selected rows.
+  const without = (o, keys) => Object.fromEntries(Object.entries(o || {}).filter(([k]) => !keys.includes(k)));
+  assert.deepEqual(index.runs, source.runs.map(r => ({...r, metrics: without(r.metrics, ['risk_coverage', 'confusion', 'slices', 'reliability']),
+    config: without(r.config, ['selected_case_ids'])})));
   const fullCases = new Map(source.cases.map(c => [c.id, c]));
   const fullResults = Map.groupBy(source.results, r => r.case_id);
   for (const c of index.cases) {
