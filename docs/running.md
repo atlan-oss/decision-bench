@@ -115,7 +115,7 @@ API cost is recorded as unknown; self-hosting compute is outside the cost estima
 
 Drex Max uses Nace's native Choice probabilities, including image evidence. Set `DREX_BASE_URL`
 and `NACE_API_KEY` in the ignored `.env`, then smoke test with
-`python3 -m decision_bench run --model drex-max --limit 5 --jobs 1`. Run without `--limit`
+`python3 -m decision_bench run --model drex-max-v2 --limit 5 --jobs 1`. Run without `--limit`
 to evaluate the full corpus before publishing.
 
 Djev uses the same typed answer format through its hosted `POST /v1/request` endpoint. Set
