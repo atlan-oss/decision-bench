@@ -603,14 +603,16 @@ then a small proof of work). Set `VLLM_SR_API_KEY` in the ignored `.env`, then:
 
 ```sh
 python3 -m decision_bench run --model mobius-1 --limit 5 --jobs 1
-python3 -m decision_bench run --model mobius-1 --jobs 4
+python3 -m decision_bench run --model mobius-1 --jobs 2 --rpm 18
 ```
 
 The adapter sends the shared System One payload, with the row's image as a data URI, and asks for
 `options.return_meta`. Every answer must name `vllm-sr/mobius-1` and the Hub revision in the entry's
 `request.revision`; any other answer is a `model_mismatch` error, so a run never scores another model or revision
 under this id. `--api-model` is refused, because the API answers retired model names and aliases with its own model.
-A key may have 8 requests in flight (the live limits are at `/api/info`), so `--jobs 4` stays well inside them.
+Keep `--jobs` and `--rpm` inside your key's limits, which `/api/info` lists under `rate_limits.per_key` and which the
+operator changes with its capacity. On 24 December 2026, after the published runs, a free key had 2 requests in flight
+and 20 a minute, so the full run above takes about an hour.
 
 The service logs requests and may use them to improve its models (section 5 of its terms of use). When your runs
 end, `POST /api/keys/self/forget` with the key revokes it, deletes what was stored for it within 30 days and keeps it
