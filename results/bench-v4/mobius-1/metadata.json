@@ -27,18 +27,18 @@
   },
   "harness": {
     "version": "0.3.0",
-    "git_commit": "12e68f52d824b02c41bf4e7792d5f8f5a92d4ef9",
+    "git_commit": "337a3293346e25701a54a1115735a6b962bb5bfc",
     "git_dirty": false,
     "git_commits": [
-      "12e68f52d824b02c41bf4e7792d5f8f5a92d4ef9"
+      "337a3293346e25701a54a1115735a6b962bb5bfc"
     ]
   },
   "run": {
-    "run_id": "mobius-1-bench-v4-r1",
+    "run_id": "mobius-1-bench-v4-r4",
     "status": "completed",
-    "created_at": "2026-12-24T12:21:04.686686+00:00",
-    "completed_at": "2026-12-24T12:28:34.376095+00:00",
-    "published_at": "2026-12-24T12:46:17.569275+00:00",
+    "created_at": "2026-12-24T13:48:15.575445+00:00",
+    "completed_at": "2026-12-24T13:49:24.368565+00:00",
+    "published_at": "2026-12-24T13:51:08.824404+00:00",
     "executions": 1,
     "jobs": 4,
     "timeout_seconds": 180,
@@ -46,13 +46,13 @@
     "endpoint_id": "endpoint-2613c336c130",
     "platform": {
       "os": "Linux",
-      "python": "3.14.4"
+      "python": "3.12.16"
     },
     "network_baseline": {
       "probes": 5,
-      "dns_ms": 102.34286700142547,
-      "tcp_connect_ms": 1.0739259887486696,
-      "tls_handshake_ms": 649.8265520203859
+      "dns_ms": 1.6825739876367152,
+      "tcp_connect_ms": 23.303479014430195,
+      "tls_handshake_ms": 31.381025968585163
     }
   },
   "coverage": {
@@ -75,7 +75,7 @@
     "cost_coverage": 0.0,
     "input_tokens": 1154843,
     "output_tokens": 0,
-    "latency_p50_ms": 1479.458021989558,
-    "server_time_p50_ms_estimate": 725.1407509902492
+    "latency_p50_ms": 207.58915704209358,
+    "server_time_p50_ms_estimate": 127.9185990570113
   }
 }

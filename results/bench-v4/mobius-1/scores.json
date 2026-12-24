@@ -574,9 +574,9 @@
     }
   ],
   "calibration": {
-    "brier": 0.07908996396772935,
-    "log_loss": 0.14917815788727587,
-    "ece": 0.033783124770840896,
+    "brier": 0.07909648555453191,
+    "log_loss": 0.14917841033702228,
+    "ece": 0.03377123230069265,
     "high_confidence_errors": 4
   },
   "cost": {
@@ -588,22 +588,22 @@
     "per_1000_rows_usd": null
   },
   "latency_ms": {
-    "p50": 1479.458021989558,
-    "p95": 2846.9712359947152,
-    "p99": 3743.5215652978504,
-    "mean": 1659.1005021785356
+    "p50": 207.58915704209358,
+    "p95": 536.061393970158,
+    "p99": 674.8533545702221,
+    "mean": 254.11086480916293
   },
   "tokens": {
     "input": 1154843,
     "output": 0,
     "cached_input": null,
     "reasoning_output": null,
-    "coverage": 0.9981360671015843
+    "coverage": 1.0
   },
   "attempts": {
-    "attempts": 1073,
-    "retries": 2,
-    "attempt_errors": 2,
+    "attempts": 1071,
+    "retries": 0,
+    "attempt_errors": 0,
     "incomplete_attempts": 0
   }
 }
