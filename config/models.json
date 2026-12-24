@@ -559,6 +559,22 @@
       "notes": "Nace production System One API, native Choice probabilities. Text and image evidence are sent to Drex Max; no model fallback."
     },
     {
+      "id": "drex-max-v2",
+      "label": "Drex Max v2",
+      "vendor": "Nace",
+      "provider": "drex",
+      "model": "drex-max-v2",
+      "color": "#fdba74",
+      "pricing": {
+        "input_per_mtok": 0.035,
+        "output_per_mtok": 0,
+        "source_url": "https://console.nace.ai/docs/drex/reference/pricing",
+        "as_of": "2026-12-24"
+      },
+      "vision": true,
+      "notes": "Nace production System One API, pinned version id, native Choice probabilities. Text and image evidence."
+    },
+    {
       "id": "amos-1-large",
       "label": "Amos 1 large",
       "short_label": "Amos large",
