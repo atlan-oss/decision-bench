@@ -35,9 +35,9 @@ def reply(answer, authorization, body, key, model, bad_request=ValueError):
     if refused := refusal(authorization, body, key, model):
         status, message = refused
         return status, {"detail": message}
-    missing = [field for field in ("state", "questions") if body.get(field) is None]
-    if missing:
-        return 422, {"detail": f"missing {' and '.join(missing)}"}
+    questions = body.get("questions")
+    if body.get("state") is None or not isinstance(questions, dict) or not questions:
+        return 422, {"detail": "state and a non-empty questions object are required"}
     try:
         return 200, answer(body)
     except bad_request as e:

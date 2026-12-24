@@ -69,14 +69,13 @@ class Clef2:
               f"ready in {time.time() - started:.0f}s")
 
     def answer(self, body):
-        """The card's systemone() answer; ValueError for bad input, with status 400 above MAX_LEN instead of truncating."""
+        """The card's systemone() answer; ValueError for bad input, HTTP 400 above MAX_LEN instead of truncating."""
+        from fastapi import HTTPException
         request = {**body, "images": decode_images(body.get("images") or [])}
         probe = self.jsm.encode_record(self.processor.tokenizer, request, max_length=MAX_LEN + 1,
                                        processor=self.processor)
         if len(probe.input_ids) > MAX_LEN:
-            too_long = ValueError(f"input exceeds {MAX_LEN} tokens")
-            too_long.status = 400
-            raise too_long
+            raise HTTPException(400, f"input exceeds {MAX_LEN} tokens")
         return self.jsm.systemone(self.model, self.processor, request, max_length=MAX_LEN)
 
     @modal.asgi_app(label="clef-2-api")

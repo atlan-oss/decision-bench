@@ -50,7 +50,6 @@ class Refusal(unittest.TestCase):
         self.assertEqual(gate.refusal("", {"model": "other"}, KEY, MODEL)[0], 401)
 
 
-
 class PlaceImages(unittest.TestCase):
     def test_a_state_without_images_is_unchanged(self):
         for urls in (None, []):
@@ -81,9 +80,10 @@ class Reply(unittest.TestCase):
     def test_a_refused_or_incomplete_request_never_reaches_the_model(self):
         unreached = self.failing(AssertionError("the model was called"))
         self.assertEqual(self.reply(unreached, authorization=""), (401, {"detail": "invalid bearer key"}))
-        self.assertEqual(self.reply(unreached, {"model": MODEL, "questions": {"q": {}}}),
-                         (422, {"detail": "missing state"}))
-        self.assertEqual(self.reply(unreached, {"model": MODEL}), (422, {"detail": "missing state and questions"}))
+        for change in ({"state": None}, {"questions": None}, {"questions": {}}, {"questions": ["q"]}):
+            with self.subTest(change=change):
+                self.assertEqual(self.reply(unreached, {**self.BODY, **change}),
+                                 (422, {"detail": "state and a non-empty questions object are required"}))
 
     def test_a_bad_request_is_422_or_its_own_status(self):
         too_large = ValueError("too long")

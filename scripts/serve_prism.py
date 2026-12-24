@@ -52,8 +52,6 @@ class Prism:
         print(f"serving {REPO}@{REVISION[:12]} on {torch.cuda.get_device_name(0)}, ready in {time.time() - started:.0f}s")
 
     def answer(self, body):
-        if not isinstance(body["questions"], dict) or not body["questions"]:
-            raise ValueError("questions must be a non-empty object")
         started = time.perf_counter()
         with self.lock:
             answers = self.model.decide(body["state"], body["questions"])
