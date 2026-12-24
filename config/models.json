@@ -1151,6 +1151,39 @@
         "note": "EU tier list rates: $0.041/1M input tokens for text requests (/v1/systemone) and $0.285/1M input tokens for image requests (/v1/multimodal); output tokens are free."
       },
       "notes": "Closed hosted Decision Models configuration (Hosting in EU). The benchmark evaluates native choice probabilities for text and images with automatic model fallback disabled. Verification API access is available by invitation on request via info@decisionmodels.io."
+    },
+    {
+      "id": "mobius-1-modal",
+      "label": "MOBIUS-1 (open weights on Modal)",
+      "short_label": "MOBIUS-1 (Modal)",
+      "vendor": "vLLM Semantic Router",
+      "provider": "laya",
+      "model": "vllm-sr/mobius-1",
+      "color": "#30a2ff",
+      "vision": true,
+      "notes": "Open weights (Apache-2.0) at huggingface.co/vllm-sr/mobius-1, pinned Hub revision 2085611f7658f3e6d1dc174b914cf7a76d32eb36, served by scripts/serve_mobius.py with the model's own decide() in BF16 with an FP32 readout on one Modal H100, core model only (no extensions), independent of the vendor's hosted API. Text and image evidence (images sent as data URIs), native probabilities in one forward pass. GPU time is an infrastructure cost and is not recorded as token pricing."
+    },
+    {
+      "id": "mobius-1-fp8-modal",
+      "label": "MOBIUS-1 FP8 (open weights on Modal)",
+      "short_label": "MOBIUS-1 FP8 (Modal)",
+      "vendor": "vLLM Semantic Router",
+      "provider": "laya",
+      "model": "vllm-sr/mobius-1-FP8",
+      "color": "#1d7fd1",
+      "vision": true,
+      "notes": "Open weights (Apache-2.0) at huggingface.co/vllm-sr/mobius-1-FP8, pinned Hub revision 0e5daa35d5634babd22c0a4c4d8f99ba35e34b52, served by scripts/serve_mobius.py with the model's own decide() in FP8 with an FP32 readout on one Modal H100, core model only (no extensions), independent of the vendor's hosted API. Text and image evidence (images sent as data URIs), native probabilities in one forward pass. GPU time is an infrastructure cost and is not recorded as token pricing."
+    },
+    {
+      "id": "mobius-1-int4-modal",
+      "label": "MOBIUS-1 INT4 (open weights on Modal)",
+      "short_label": "MOBIUS-1 INT4 (Modal)",
+      "vendor": "vLLM Semantic Router",
+      "provider": "laya",
+      "model": "vllm-sr/mobius-1-INT4",
+      "color": "#155a96",
+      "vision": true,
+      "notes": "Open weights (Apache-2.0) at huggingface.co/vllm-sr/mobius-1-INT4, pinned Hub revision 58564c29334e98ad70214802632c2fd5f36fb444, served by scripts/serve_mobius.py with the model's own decide() in INT4 with an FP32 readout on one Modal H100, core model only (no extensions), independent of the vendor's hosted API. Text and image evidence (images sent as data URIs), native probabilities in one forward pass. GPU time is an infrastructure cost and is not recorded as token pricing."
     }
   ],
   "logos": {

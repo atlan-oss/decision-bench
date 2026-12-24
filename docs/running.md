@@ -592,3 +592,26 @@ modal app stop --yes decision-bench-clef-2                         # always, als
 
 The first request after a deploy waits for the weights to load; send one request by hand first. GPU time is an
 infrastructure cost and is not recorded as token pricing.
+
+## MOBIUS-1 from its open weights on Modal
+
+`mobius-1-modal`, `mobius-1-fp8-modal` and `mobius-1-int4-modal` run the three open checkpoints of MOBIUS-1, independent
+of the vendor's hosted API. `scripts/serve_mobius.py` serves the one that `MOBIUS_FORMAT` names (`bf16`, `fp8` or `int4`)
+at its pinned Hub revision on one Modal H100, with mandatory bearer auth. It loads the model with the repository's own
+remote code, without the extensions, which bench-v4 does not use, and answers with the model's `decide()`: one forward
+pass, no generated text. Images go in front of the state, as the vendor's runtime places the `images` field.
+
+Set `LAYA_BASE_URL` (the deployed URL plus `/v1`) and `LAYA_API_KEY` (the same key) on the run commands only, as for
+Amos above. Each format is a separate app, so set `MOBIUS_FORMAT` on every `modal run` and `modal deploy`.
+
+```sh
+export MOBIUS_FORMAT=bf16 MOBIUS_API_KEY=<key>
+modal run scripts/serve_mobius.py::download                       # 57, 32 or 20 GB of weights to a Modal volume
+modal deploy scripts/serve_mobius.py
+python3 -m decision_bench run --model mobius-1-modal --limit 5 --jobs 1
+python3 -m decision_bench run --model mobius-1-modal --jobs 1
+modal app stop --yes decision-bench-mobius-1-bf16                 # always, also after a failure
+```
+
+The first request after a deploy waits for the weights to load; send one request by hand first. GPU time is an
+infrastructure cost and is not recorded as token pricing.
