@@ -4,7 +4,7 @@ import threading
 import time
 
 import modal
-from systemone_gate import refusal, require_key
+from systemone_gate import require_key, systemone_api
 
 REPO, REVISION = "sarvamai/prism", "417cf26c2eea27286a803dd721b4e78698bdb875"
 APP = "decision-bench-sarvam-prism"
@@ -51,24 +51,14 @@ class Prism:
         cache.commit()
         print(f"serving {REPO}@{REVISION[:12]} on {torch.cuda.get_device_name(0)}, ready in {time.time() - started:.0f}s")
 
+    def answer(self, body):
+        if not isinstance(body["questions"], dict) or not body["questions"]:
+            raise ValueError("questions must be a non-empty object")
+        started = time.perf_counter()
+        with self.lock:
+            answers = self.model.decide(body["state"], body["questions"])
+        return {"model": f"{REPO}@{REVISION}", "answers": answers, "latency_ms": (time.perf_counter() - started) * 1000}
+
     @modal.asgi_app(label="sarvam-prism-api")
     def web(self):
-        from fastapi import FastAPI, Header, HTTPException
-        api = FastAPI()
-
-        @api.post("/v1/systemone")
-        def systemone(body: dict, authorization: str = Header("")):
-            if refused := refusal(authorization, body, KEY, REPO):
-                raise HTTPException(*refused)
-            if not isinstance(body.get("questions"), dict) or not body["questions"]:
-                raise HTTPException(422, "questions must be a non-empty object")
-            started = time.perf_counter()
-            try:
-                with self.lock:
-                    answers = self.model.decide(body.get("state"), body["questions"])
-            except ValueError as e:
-                raise HTTPException(422, str(e)) from e
-            return {"model": f"{REPO}@{REVISION}", "answers": answers,
-                    "latency_ms": (time.perf_counter() - started) * 1000}
-
-        return api
+        return systemone_api(self.answer, KEY, REPO)

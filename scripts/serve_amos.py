@@ -3,7 +3,7 @@ import os
 import time
 
 import modal
-from systemone_gate import refusal, require_key
+from systemone_gate import require_key, systemone_api
 
 REPO, REVISION = "mukaddamzaid/amos-1-large", "362f4dc8da538beda4157a882bfabc4bc6a4538a"
 MODEL = "amos-1-large"
@@ -58,16 +58,4 @@ class Amos:
 
     @modal.asgi_app(label="amos-1-large-api")
     def web(self):
-        from fastapi import FastAPI, Header, HTTPException
-        api = FastAPI()
-
-        @api.post("/v1/systemone")
-        def systemone(body: dict, authorization: str = Header("")):
-            if refused := refusal(authorization, body, KEY, MODEL):
-                raise HTTPException(*refused)
-            try:
-                return self.engine(body)
-            except self.bad_request as e:
-                raise HTTPException(422, str(e)) from e
-
-        return api
+        return systemone_api(self.engine, KEY, MODEL, self.bad_request)

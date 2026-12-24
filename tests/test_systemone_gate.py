@@ -1,4 +1,4 @@
-"""The bearer key and model gate that the Modal System One servers (serve_prism.py, serve_amos.py, serve_sieve.py) run on every request."""
+"""The key and model gate, image placement and error answers that the Modal System One servers share."""
 import importlib.util
 import os
 from pathlib import Path
@@ -48,6 +48,54 @@ class Refusal(unittest.TestCase):
 
     def test_key_is_checked_before_the_model(self):
         self.assertEqual(gate.refusal("", {"model": "other"}, KEY, MODEL)[0], 401)
+
+
+
+class PlaceImages(unittest.TestCase):
+    def test_a_state_without_images_is_unchanged(self):
+        for urls in (None, []):
+            with self.subTest(urls=urls):
+                self.assertEqual(gate.place_images({"a": 1}, urls), ({"a": 1}, None))
+
+    def test_images_go_in_front_of_the_state_in_order(self):
+        state, assets = gate.place_images({"a": 1}, ["data:image/png;base64,QQ==", "data:image/jpeg;base64,Qg=="])
+        self.assertEqual(state, ["⟦vsr-image-1⟧", "⟦vsr-image-2⟧", {"a": 1}])
+        self.assertEqual(assets, {"⟦vsr-image-1⟧": {"type": "image", "data_base64": "data:image/png;base64,QQ=="},
+                                  "⟦vsr-image-2⟧": {"type": "image", "data_base64": "data:image/jpeg;base64,Qg=="}})
+
+
+class Reply(unittest.TestCase):
+    BODY = {"model": MODEL, "state": {"a": 1}, "questions": {"q": {}}}
+
+    def reply(self, answer, body=BODY, authorization=f"Bearer {KEY}", **options):
+        return gate.reply(answer, authorization, body, KEY, MODEL, **options)
+
+    def failing(self, error):
+        def answer(_body):
+            raise error
+        return answer
+
+    def test_the_answer_is_returned(self):
+        self.assertEqual(self.reply(lambda body: {"state": body["state"]}), (200, {"state": {"a": 1}}))
+
+    def test_a_refused_or_incomplete_request_never_reaches_the_model(self):
+        unreached = self.failing(AssertionError("the model was called"))
+        self.assertEqual(self.reply(unreached, authorization=""), (401, {"detail": "invalid bearer key"}))
+        self.assertEqual(self.reply(unreached, {"model": MODEL, "questions": {"q": {}}}),
+                         (422, {"detail": "missing state"}))
+        self.assertEqual(self.reply(unreached, {"model": MODEL}), (422, {"detail": "missing state and questions"}))
+
+    def test_a_bad_request_is_422_or_its_own_status(self):
+        too_large = ValueError("too long")
+        too_large.status = 413
+        self.assertEqual(self.reply(self.failing(ValueError("bad option"))), (422, {"detail": "bad option"}))
+        self.assertEqual(self.reply(self.failing(too_large)), (413, {"detail": "too long"}))
+
+    def test_an_error_inside_the_model_is_not_blamed_on_the_request(self):
+        with self.assertRaises(KeyError):
+            self.reply(self.failing(KeyError("weight")))
+        with self.assertRaises(ValueError):
+            self.reply(self.failing(ValueError("shape")), bad_request=LookupError)
 
 
 if __name__ == "__main__":
