@@ -1216,6 +1216,7 @@
     "TypeSafe": "typesafe.ai",
     "Upstage": "upstage.ai",
     "Z.AI": "z.ai",
-    "Decision Models": "decisionmodels.io"
+    "Decision Models": "decisionmodels.io",
+    "vLLM Semantic Router": "vllm-sr.ai"
   }
 }
