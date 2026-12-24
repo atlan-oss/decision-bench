@@ -1,0 +1,88 @@
+{
+  "schema_version": 1,
+  "suite": "bench-v4",
+  "model": {
+    "id": "reax-1.5",
+    "label": "REAX 1.5",
+    "short_label": "REAX 1.5",
+    "vendor": "Decision Models",
+    "provider": "decisionmodels",
+    "color": "#0f766e",
+    "vision": true,
+    "api_model": "reax-1.5",
+    "resolved_models": [
+      "reax-1.5"
+    ]
+  },
+  "decision_pricing": null,
+  "request": {
+    "region": "eu"
+  },
+  "pricing": {
+    "input_per_mtok": 0.041,
+    "image_input_per_mtok": 0.285,
+    "output_per_mtok": 0.0,
+    "source_url": "https://decisionmodels.io/pricing",
+    "as_of": "2026-12-19",
+    "note": "EU tier list rates: $0.041/1M input tokens for text requests (/v1/systemone) and $0.285/1M input tokens for image requests (/v1/multimodal); output tokens are free."
+  },
+  "prompt_version": "choice-v1",
+  "corpus": {
+    "version": "1.0",
+    "sha256": "3599baea0d9c7e4e3d86c8b06af96e6850edca037b334bbc6b4e1a0033021725",
+    "current": true
+  },
+  "harness": {
+    "version": "0.3.0",
+    "git_commit": "d9c1b49e4d110feef89e9ba10b1ce711b859e904",
+    "git_dirty": false,
+    "git_commits": [
+      "d9c1b49e4d110feef89e9ba10b1ce711b859e904"
+    ]
+  },
+  "run": {
+    "run_id": "reax-1.5-pr105-r1",
+    "status": "completed",
+    "created_at": "2026-12-21T20:19:45.623747+00:00",
+    "completed_at": "2026-12-21T20:40:10.030660+00:00",
+    "published_at": "2026-12-22T20:41:52.475501+00:00",
+    "executions": 1,
+    "jobs": 1,
+    "timeout_seconds": 90,
+    "max_attempts": 10,
+    "endpoint_id": "endpoint-bf788fa44c2c",
+    "platform": {
+      "os": "Darwin",
+      "python": "3.13.11"
+    },
+    "network_baseline": {
+      "probes": 5,
+      "dns_ms": 4.099457990378141,
+      "tcp_connect_ms": 165.96162505447865,
+      "tls_handshake_ms": 188.87758301571012
+    }
+  },
+  "coverage": {
+    "rows_in_corpus": 1071,
+    "rows_selected": 1071,
+    "rows_completed": 1071,
+    "rows_ok": 1071,
+    "rows_error": 0,
+    "full": true
+  },
+  "totals": {
+    "correct": 1016,
+    "accuracy": 0.9486461251167133,
+    "wilson95": [
+      0.9337501427336912,
+      0.960335088057525
+    ],
+    "errors": 0,
+    "cost_usd": 0.058289671,
+    "cost_coverage": 1.0,
+    "input_tokens": 788799,
+    "output_tokens": 0,
+    "latency_p50_ms": 824.4314999319613,
+    "server_time_p50_ms_estimate": 299.53120881691575
+  }
+}
