@@ -602,15 +602,16 @@ remote code, without the extensions, which bench-v4 does not use, and answers wi
 pass, no generated text. Images go in front of the state, as the vendor's runtime places the `images` field.
 
 Set `LAYA_BASE_URL` (the deployed URL plus `/v1`) and `LAYA_API_KEY` (the same key) on the run commands only, as for
-Amos above. Each format is a separate app, so set `MOBIUS_FORMAT` on every `modal run` and `modal deploy`.
+Amos above. Each format is a separate app with its own model id. The commands below are for FP8; for another format,
+change `MOBIUS_FORMAT` and the model id.
 
 ```sh
-export MOBIUS_FORMAT=bf16 MOBIUS_API_KEY=<key>
-modal run scripts/serve_mobius.py::download                       # 57, 32 or 20 GB of weights to a Modal volume
-modal deploy scripts/serve_mobius.py
-python3 -m decision_bench run --model mobius-1-modal --limit 5 --jobs 1
-python3 -m decision_bench run --model mobius-1-modal --jobs 1
-modal app stop --yes decision-bench-mobius-1-bf16                 # always, also after a failure
+export MOBIUS_FORMAT=fp8                                          # bf16, fp8 or int4: 57, 32 or 20 GB of weights
+MOBIUS_API_KEY=<key> modal run scripts/serve_mobius.py::download
+MOBIUS_API_KEY=<key> modal deploy scripts/serve_mobius.py
+python3 -m decision_bench run --model mobius-1-fp8-modal --limit 5 --jobs 1
+python3 -m decision_bench run --model mobius-1-fp8-modal --jobs 1
+modal app stop --yes decision-bench-mobius-1-$MOBIUS_FORMAT       # always, also after a failure
 ```
 
 The first request after a deploy waits for the weights to load; send one request by hand first. GPU time is an

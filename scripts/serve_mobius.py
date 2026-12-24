@@ -10,7 +10,7 @@ RELEASES = {
     "fp8": ("vllm-sr/mobius-1-FP8", "0e5daa35d5634babd22c0a4c4d8f99ba35e34b52"),
     "int4": ("vllm-sr/mobius-1-INT4", "58564c29334e98ad70214802632c2fd5f36fb444"),
 }
-FORMAT = os.environ.get("MOBIUS_FORMAT", "bf16")
+FORMAT = os.environ.get("MOBIUS_FORMAT")
 if FORMAT not in RELEASES:
     raise SystemExit(f"MOBIUS_FORMAT must be one of {', '.join(RELEASES)}")
 REPO, REVISION = RELEASES[FORMAT]
