@@ -6,6 +6,28 @@
   "note": "Sorted by accuracy. The site ranks each model with a 95% range of places from paired row comparisons.",
   "models": [
     {
+      "model_id": "zils-zeppelin-v1",
+      "label": "Zils Zeppelin v1",
+      "vendor": "Zils",
+      "provider": "laya",
+      "api_model": "zils-ai/zeppelin-v1",
+      "accuracy": 0.9570494864612512,
+      "wilson95": [
+        0.9431854508678377,
+        0.9676464335698323
+      ],
+      "correct": 1025,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": null,
+      "cost_coverage": 0.0,
+      "cost_per_1000_rows_usd": null,
+      "latency_p50_ms": 425.5984859773889,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-23T22:30:46.733145+00:00"
+    },
+    {
       "model_id": "microsoft-decision-1.1",
       "label": "Microsoft-Decision-1.1",
       "vendor": "Microsoft",
