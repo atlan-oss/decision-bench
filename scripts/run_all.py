@@ -31,6 +31,7 @@ sys.path.insert(0, str(ROOT))
 from decision_bench import config, corpus  # noqa: E402
 
 API = {"openai-compatible", "openrouter-decisions", "typesafe", "djev", "sarvam", "workers-ai", "sage", "tev1", "laya"}
+SHARED_ENDPOINT = {"laya"}
 BLUE = (32, 38, 210)      # Atlan Blue 500
 CYAN = (98, 225, 252)     # Atlan Cyan 500
 PINK = (243, 77, 119)     # Atlan Pink 500
@@ -291,7 +292,7 @@ def pipeline_step(cmd: list[str], dashboard: Dashboard, label: str) -> bool:
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--models", help="comma-separated model ids (default: every API model)")
+    parser.add_argument("--models", help="comma-separated model ids (default: every API model but the laya ones)")
     parser.add_argument("--parallel", type=int, default=3, help="models run at the same time (default 3)")
     parser.add_argument("--jobs", type=int, default=4, help="concurrent requests per model (default 4)")
     parser.add_argument("--timeout", type=int, default=180)
@@ -315,7 +316,7 @@ def main(argv=None):
             parser.error(f"--{name.replace('_', '-')} must be positive")
     models = config.load_models()
     wanted = set(args.models.split(",")) if args.models else None
-    chosen = [m for m in models if (wanted is None or m["id"] in wanted)
+    chosen = [m for m in models if (m["id"] in wanted if wanted else m["provider"] not in SHARED_ENDPOINT)
               and (m["provider"] in API or args.include_cli)]
     if wanted:
         missing = wanted - {m["id"] for m in chosen}

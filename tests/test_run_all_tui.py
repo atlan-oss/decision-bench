@@ -131,5 +131,23 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(max(active_at_start), 2)
 
 
+class SelectionTest(unittest.TestCase):
+    def plan(self, *args):
+        output = io.StringIO()
+        with redirect_stdout(output):
+            self.assertEqual(run_all.main(["--plan", "--no-tui", *args]), 0)
+        return output.getvalue()
+
+    def test_default_run_skips_models_that_share_one_endpoint_variable(self):
+        plan = self.plan()
+        for model in run_all.config.load_models():
+            if model["provider"] == "laya":
+                self.assertNotIn(f"  {model['id']} ", plan)
+        self.assertIn("  gemini-3.5-flash ", plan)
+
+    def test_a_named_laya_model_is_selected(self):
+        self.assertIn("  amos-1-large-modal ", self.plan("--models", "amos-1-large-modal"))
+
+
 if __name__ == "__main__":
     unittest.main()

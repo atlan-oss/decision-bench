@@ -186,6 +186,9 @@ timestamped session events and progress milestones go to `runs/run-all-*.log`. U
 `--no-tui` for line-by-line output, or `--limit 5` for a smoke test that does not publish. Rate-limit
 waiting is recorded separately and excluded from model latency.
 
+A default run skips the `laya` models. They all read the same `LAYA_BASE_URL`, and an endpoint serves only its own
+model, so the others would fail on every row. Name the one your endpoint serves with `--models`.
+
 The default run id is `<model-id>-<suite>-<hash of the frozen configuration>`, with `-subset` added when not every
 row is selected. So a smoke test and a full run are separate runs, and repeating a command continues the same run.
 
