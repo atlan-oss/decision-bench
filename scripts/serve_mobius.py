@@ -3,7 +3,7 @@ import os
 import time
 
 import modal
-from systemone_gate import refusal, require_key
+from systemone_gate import place_images, require_key, systemone_api
 
 RELEASES = {
     "bf16": ("vllm-sr/mobius-1", "2085611f7658f3e6d1dc174b914cf7a76d32eb36"),
@@ -36,18 +36,6 @@ def snapshot():
     return snapshot_download(REPO, revision=REVISION, ignore_patterns=["assets/*", "extensions/*", "jev/*"])
 
 
-def place_images(state, urls):
-    """(state, assets) with the images in front of the state, as the vendor's runtime places the `images` field."""
-    assets = {}
-    for number, url in enumerate(urls, 1):
-        header, _, data = str(url).partition(",")
-        if header not in ("data:image/png;base64", "data:image/jpeg;base64"):
-            raise ValueError("images must be base64 PNG or JPEG data URIs")
-        media_format = header.removeprefix("data:image/").removesuffix(";base64")
-        assets[f"⟦vsr-image-{number}⟧"] = {"type": "image", "format": media_format, "data_base64": data}
-    return ([*assets, state], assets) if assets else (state, None)
-
-
 @app.function(image=image, volumes={"/hf": cache}, secrets=[secret], cpu=8, memory=16384, timeout=7200)
 def download():
     print(snapshot())
@@ -66,19 +54,10 @@ class Mobius:
         print(f"serving {REPO}@{REVISION[:12]} on {torch.cuda.get_device_name(0)}, torch {torch.__version__}, "
               f"ready in {time.time() - started:.0f}s")
 
+    def answer(self, body):
+        state, assets = place_images(body["state"], body.get("images"))
+        return {"model": REPO, **self.model.decide(state, body["questions"], assets)}
+
     @modal.asgi_app(label=f"mobius-1-{FORMAT}-api")
     def web(self):
-        from fastapi import FastAPI, Header, HTTPException
-        api = FastAPI()
-
-        @api.post("/v1/systemone")
-        def systemone(body: dict, authorization: str = Header("")):
-            if refused := refusal(authorization, body, KEY, REPO):
-                raise HTTPException(*refused)
-            try:
-                state, assets = place_images(body["state"], body.get("images") or [])
-                return {"model": REPO, **self.model.decide(state, body["questions"], assets)}
-            except (KeyError, ValueError) as e:
-                raise HTTPException(422, str(e)) from e
-
-        return api
+        return systemone_api(self.answer, KEY, REPO)
