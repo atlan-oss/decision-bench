@@ -40,6 +40,7 @@ precedence over `.env`.
 | `PRISM_API_KEY` | `prism` | The bearer key you deployed that endpoint with. |
 | `QUYET_BASE_URL` | `quyet` | Your System One endpoint from `scripts/serve_quyet.py`. HTTPS is required except for local hosts. |
 | `QUYET_API_KEY` | `quyet` | Bearer key; required for non-local endpoints. |
+| `VLLM_SR_API_KEY` | `vllm-sr` | A free key for vLLM Semantic Router's hosted System One API, which serves MOBIUS-1. |
 
 Examples of `DECISION_BENCH_BASE_URL`: `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`,
 `http://localhost:4000/v1` (a local LiteLLM proxy), `http://localhost:8000/v1` (vLLM).
@@ -592,6 +593,32 @@ modal app stop --yes decision-bench-clef-2                         # always, als
 
 The first request after a deploy waits for the weights to load; send one request by hand first. GPU time is an
 infrastructure cost and is not recorded as token pricing.
+
+## MOBIUS-1 on vLLM Semantic Router's System One API
+
+`mobius-1` calls vLLM Semantic Router's free hosted System One API (`https://app.vllm-sr.ai/v1/systemone`), which
+serves the open weights of [vllm-sr/mobius-1](https://huggingface.co/vllm-sr/mobius-1) in BF16. A key needs no
+account: get one on the site's Keys page, or from a terminal with the two calls its API docs describe (a challenge,
+then a small proof of work). Set `VLLM_SR_API_KEY` in the ignored `.env`, then:
+
+```sh
+python3 -m decision_bench run --model mobius-1 --limit 5 --jobs 1
+python3 -m decision_bench run --model mobius-1 --jobs 2 --rpm 18
+```
+
+The adapter sends the shared System One payload, with the row's image as a data URI, and asks for
+`options.return_meta`. Every answer must name `vllm-sr/mobius-1` and the Hub revision in the entry's
+`request.revision`; any other answer is a `model_mismatch` error, so a run never scores another model or revision
+under this id. `--api-model` is refused, because the API answers retired model names and aliases with its own model.
+Keep `--jobs` and `--rpm` inside your key's limits, which `/api/info` lists under `rate_limits.per_key` and which the
+operator changes with its capacity. The command above is sized for a free key with 2 requests in flight and 20 a
+minute, the limits `/api/info` listed on 24 December 2026; check them before a run and raise `--jobs` and `--rpm` to
+match.
+
+The service logs requests and may use them to improve its models (section 5 of its terms of use). When your runs
+end, `POST /api/keys/self/forget` with the key revokes it, deletes what was stored for it within 30 days and keeps it
+out of any export for model improvement from then on. The API reports its numerics as approximate: an answer can move
+by rounding with the requests batched with it. The API is free and lists no price, so cost is unknown, not zero.
 
 ## MOBIUS-1 from its open weights on Modal
 
