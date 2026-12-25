@@ -45,7 +45,7 @@ function ModelCard({route, keys, i, run, rows}) {
       {keys.length > 2 && <Button variant="ghost" size="icon-sm" data-track="compare_remove" aria-label={`Remove ${B.ident(run).name}`} onClick={() => go(pickHref(route, keys.filter((_, j) => j !== i)))}><XIcon /></Button>}
     </div>
     <div className="mt-5 font-pixel text-5xl leading-none tabular-nums">{pct(m.accuracy)}</div>
-    <div className={cn(LABEL, 'mt-2')}>Accuracy · {place ? `#${place} of ${B.LISTED.length}` : B.ident(run).version}</div>
+    <div className={cn(LABEL, 'mt-2')}>Accuracy · {place ? `#${place} of ${B.LISTED.length}` : B.ident(run).setup}</div>
     <dl className="mt-5 grid grid-cols-3 gap-3 border-t pt-3">
       {stat('Wrong', num(wrong), `Rows it got wrong, of the ${num(rows.length)} every picked model was scored on`)}
       {stat(keys.length === 2 ? 'Only it right' : 'Alone right', num(alone), 'Rows it got right while every other picked model got wrong')}

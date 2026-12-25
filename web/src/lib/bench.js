@@ -25,7 +25,7 @@ const PALETTE = ['#2563eb', '#7c3aed', '#0f766e', '#d97706', '#db2777', '#0891b2
 function registerModel(m, configured) {
   if (!m?.id || MODELS[m.id]) return;
   const hash = [...m.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0), vendor = m.vendor || '', logo = data?.logos?.[vendor];
-  MODELS[m.id] = {id: m.id, name: m.label || m.id, short: m.short_label || m.label || m.id, vendor, iface: IFACE[m.provider] || m.provider || '', provider: m.provider, color: m.color || PALETTE[hash % PALETTE.length], logo: logo ? `assets/logos/${logo}.png` : null, vision: !!m.vision, configured, api_model: m.api_model, request: m.request, pricing: m.pricing, version: m.version, variant_of: m.variant_of};
+  MODELS[m.id] = {id: m.id, name: m.label || m.id, short: m.short_label || m.label || m.id, vendor, iface: IFACE[m.provider] || m.provider || '', provider: m.provider, color: m.color || PALETTE[hash % PALETTE.length], logo: logo ? `assets/logos/${logo}.png` : null, vision: !!m.vision, configured, api_model: m.api_model, request: m.request, pricing: m.pricing, setup: m.setup, setup_of: m.setup_of};
   ORDER.push(m.id);
 }
 export const keyOf = r => r.model_id || r.model?.id || r.config?.model_id;
@@ -50,13 +50,13 @@ function collectRuns() {
   RUNS = all.filter(r => r.coverage?.full !== false);
   PARTIAL = all.filter(r => r.coverage?.full === false);
 }
-const mainOf = k => MODELS[k]?.variant_of || k;
-/* Every run of the model that k is a version of, the main one first; empty when there is only one. */
-export function versionsOf(k) {
+const mainOf = k => MODELS[k]?.setup_of || k;
+/* Every run of the model that k is a setup of, the main one first; empty when there is only one. */
+export function setupsOf(k) {
   const main = mainOf(k), runs = [...RUNS, ...PARTIAL].filter(r => mainOf(keyOf(r)) === main);
   return runs.length > 1 ? runs.sort((a, b) => (keyOf(b) === main) - (keyOf(a) === main)) : [];
 }
-export const versionsLabel = k => { const n = versionsOf(k).length; return n ? `${n} versions` : ''; };
+export const setupsLabel = k => { const n = setupsOf(k).length; return n ? `${n} setups` : ''; };
 export const hasResults = () => RUNS.length > 0;
 export const rawResult = (runId, caseId) => recordMap.get(`${runId}:${caseId}`);
 export const exclusionReason = (runId, caseId) => imageInputExclusion(caseMap.get(caseId), rawResult(runId, caseId));
@@ -282,9 +282,9 @@ export function pairGap(a, b, cases) {
   return rankStats(scored.map(r => cases.map(c => scoreOn(r, c))), cases.map(c => c.task), new Set([ia, ib])).gaps[ib].get(ia) || null;
 }
 export const positionOf = (m, ms) => m.questions ? 1 + ms.filter(o => o.accuracy > m.accuracy).length : null;
-/* A listed run's place on all rows; null for a version, which the leaderboard does not rank. */
+/* A listed run's place on all rows; null for a setup, which the leaderboard does not rank. */
 export const placeOf = r => LISTED.includes(r) ? positionOf(subsetMetrics(r, allCases), LISTED.map(o => subsetMetrics(o, allCases))) : null;
-/* The listed runs that ?models= picks, all of them without it; a version picks the row of its model. */
+/* The listed runs that ?models= picks, all of them without it; a setup picks the row of its model. */
 export function pickRuns(param) {
   if (!param) return LISTED;
   const picked = new Set(param.split(',').map(mainOf));
@@ -369,9 +369,9 @@ export function init(json, datasetsDoc) {
   const acc = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).accuracy]));
   ORDER.sort((a, b) => (acc.get(b) ?? -1) - (acc.get(a) ?? -1));
   RUNS.sort(byOrder);
-  /* LISTED is what the lists and ranks use: one run per model, its main entry (variant_of in config/models.json). */
+  /* LISTED is what the lists and ranks use: one run per model, its main entry (setup_of in config/models.json). */
   const ran = new Set(RUNS.map(keyOf));
-  LISTED = RUNS.filter(r => !ran.has(ident(r).variant_of));
+  LISTED = RUNS.filter(r => !ran.has(ident(r).setup_of));
   /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
   if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }

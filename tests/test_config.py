@@ -30,14 +30,14 @@ class Config(unittest.TestCase):
             with self.assertRaises(config.ConfigError):
                 config.get_model("missing")
 
-    def test_a_version_names_a_main_entry_and_both_have_a_version_name(self):
-        main = dict(fixtures.MODELS["models"][0], version="Vendor API")
-        other = dict(main, id="fake-fp8", version="FP8", variant_of=main["id"])
-        unnamed = {k: v for k, v in main.items() if k != "version"}
-        bad = [[main, dict(other, variant_of="missing")], [main, dict(other, variant_of="fake-fp8")],
-               [main, dict(other, variant_of=[main["id"]])],
-               [main, other, dict(other, id="fake-int4", variant_of="fake-fp8")],
-               [main, dict(other, version=" ")], [unnamed, other], [main, dict(other, vendor="Someone else")]]
+    def test_a_setup_names_a_main_entry_and_both_have_a_setup_name(self):
+        main = dict(fixtures.MODELS["models"][0], setup="Vendor API")
+        other = dict(main, id="fake-fp8", setup="FP8", setup_of=main["id"])
+        unnamed = {k: v for k, v in main.items() if k != "setup"}
+        bad = [[main, dict(other, setup_of="missing")], [main, dict(other, setup_of="fake-fp8")],
+               [main, dict(other, setup_of=[main["id"]])],
+               [main, other, dict(other, id="fake-int4", setup_of="fake-fp8")],
+               [main, dict(other, setup=" ")], [unnamed, other], [main, dict(other, vendor="Someone else")]]
         with fixtures.repo() as root:
             for models in bad:
                 self.write(root, models)

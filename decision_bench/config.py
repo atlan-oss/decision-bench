@@ -33,7 +33,7 @@ REQUEST_KEYS = {
     "codex-cli": {"reasoning_effort"},
 }
 MODEL_KEYS = {"id", "label", "short_label", "vendor", "provider", "model", "color", "request", "pricing", "notes",
-              "vision", "version", "variant_of"}
+              "vision", "setup", "setup_of"}
 PRICING_KEYS = {"input_per_mtok", "image_input_per_mtok", "cached_input_per_mtok", "output_per_mtok", "source_url", "as_of", "note"}
 
 
@@ -94,10 +94,10 @@ def _check_model(m):
         raise ConfigError(f"{where}: revision must be a full 40-character Hub commit id")
     if "vision" in m and not isinstance(m["vision"], bool):
         raise ConfigError(f"{where}: vision must be true or false")
-    if "version" in m and (not isinstance(m["version"], str) or not m["version"].strip()):
-        raise ConfigError(f"{where}: version must be a non-empty string")
-    if "variant_of" in m and not isinstance(m["variant_of"], str):
-        raise ConfigError(f"{where}: variant_of must be a model id")
+    if "setup" in m and (not isinstance(m["setup"], str) or not m["setup"].strip()):
+        raise ConfigError(f"{where}: setup must be a non-empty string")
+    if "setup_of" in m and not isinstance(m["setup_of"], str):
+        raise ConfigError(f"{where}: setup_of must be a model id")
     pricing = m.get("pricing")
     if pricing is not None:
         if set(pricing) - PRICING_KEYS:
@@ -127,16 +127,16 @@ def load_models():
         _check_model(m)
     by_id = {m["id"]: m for m in models}
     for m in models:
-        if "variant_of" not in m:
+        if "setup_of" not in m:
             continue
         where = f"config/models.json model {m['id']!r}"
-        main = by_id.get(m["variant_of"])
-        if main is None or "variant_of" in main:
-            raise ConfigError(f"{where}: variant_of must be the id of a main entry")
+        main = by_id.get(m["setup_of"])
+        if main is None or "setup_of" in main:
+            raise ConfigError(f"{where}: setup_of must be the id of a main entry")
         if main["vendor"] != m["vendor"]:
-            raise ConfigError(f"{where}: variant_of must name a model of the same vendor")
-        if "version" not in m or "version" not in main:
-            raise ConfigError(f"{where}: this entry and its main entry both need a version")
+            raise ConfigError(f"{where}: setup_of must name a model of the same vendor")
+        if "setup" not in m or "setup" not in main:
+            raise ConfigError(f"{where}: this entry and its main entry both need a setup")
     return models
 
 
