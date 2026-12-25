@@ -145,7 +145,8 @@ Each entry:
   "request": {"response_format": "json_schema", "token_limit_field": "max_tokens", "max_output_tokens": 8192,
               "reasoning_effort": "low", "temperature": null, "json_wrapper_policy": "allow_single_code_fence"},
   "pricing": {"input_per_mtok": 1.5, "cached_input_per_mtok": 0.15, "output_per_mtok": 9.0,
-              "source_url": "https://...", "as_of": "2026-09"}  // optional, for cost estimates
+              "source_url": "https://...", "as_of": "2026-09"}, // optional, for cost estimates
+  "version": "Vendor API", "variant_of": "main-model-id" // optional, for one model with several results; see below
 }
 ```
 
@@ -153,6 +154,12 @@ The `model` names in the committed config are the names one particular proxy use
 model something else (for example `google/gemini-3.5-flash` on OpenRouter). Pass `--api-model <name>` to send a
 different name without editing the config; it is recorded in the run. To add a model, add an entry and open a pull
 request.
+
+When one model has several results, on another host or in another number format, pick one main entry and give the others
+its id as `variant_of`. Give each of them, the main entry too, a short `version` such as `FP8, Modal`. The site then
+lists and ranks the model once, with the main entry's result, and its page shows every version. Choose the main entry by
+what it is (the vendor's own API, when there is one), never by its score. Do not use this for a run that gave the model
+other input, such as text in place of the images: that is a different result, not a version.
 
 Vendor logos live in the `logos` map at the end of `config/models.json`, keyed by the exact `vendor` name:
 `"Google": "google.com"` shows `site/assets/logos/google.com.png`, a square PNG. `validate` fails until every vendor

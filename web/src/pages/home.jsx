@@ -8,7 +8,7 @@ import {href, withQ, rowHref, taskHref, catHref, modelHref, go} from '@/lib/rout
 import {haptic, reducedMotion, usePhone} from '@/lib/device';
 import {tip} from '@/components/tip';
 import {cn} from '@/lib/utils';
-import {ModelName, Logo, Section, Notice, Dash, Notes} from '@/components/common';
+import {ModelName, VersionsTag, Logo, Section, Notice, Dash, Notes} from '@/components/common';
 import {List, Item} from '@/components/list';
 import {UseCaseSelect, ModalityTabs, ModelPicker, selectedRuns} from '@/components/filters';
 import {DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger} from '@/components/ui/dropdown-menu';
@@ -157,7 +157,7 @@ export function PixelBanner({children}) {
   );
 }
 function Banner({route}) {
-  const rows = B.allCases.length, imgs = B.allCases.filter(c => B.isImageTask(c.task)).length, models = B.RUNS.length, configured = B.ORDER.filter(k => B.MODELS[k].configured).length;
+  const rows = B.allCases.length, imgs = B.allCases.filter(c => B.isImageTask(c.task)).length, models = B.LISTED.length, configured = B.ORDER.filter(k => B.MODELS[k].configured).length;
   const stat = (l, v, t) => <div title={t || undefined} className="flex min-w-0 flex-col-reverse px-3 first:pl-0 last:pr-0 sm:px-6"><dt className="mt-1 font-mono text-[10px] tracking-[.08em] text-muted-foreground uppercase sm:text-[11px]">{l}</dt><dd className="font-mono text-xl font-medium tabular-nums sm:text-2xl">{v}</dd></div>;
   return (
     <PixelBanner>
@@ -183,6 +183,7 @@ const shortCat = name => { const n = name.split(' & ')[0]; return SHORT_CAT[n] |
 const ASC = ['latency', 'cost', 'tokens', 'ece', 'brier', 'errors'];
 /* Why a model has its rank range: the models it reliably beats, those that reliably beat it, and the rest. */
 const RANK_NOTE = '# is the order by accuracy. Rank range: the places a model could hold at 95% confidence, from comparing each pair of models on the rows both were scored on; a range from 1st means no model is reliably ahead of it. Hover a range to see how many models are reliably ahead or behind.';
+const VERSIONS_NOTE = 'Versions of one model, on other hosts or in other number formats, share one row; open the model to see each result.';
 const VS_NOTE = 'vs: each model against the model you pick, on the rows both were scored on. Ahead or Behind means the accuracy gap holds at 95% confidence; Too close means it could be noise. The numbers count the rows only this model got right, then the rows only the picked model got right. Hover for the gap and its interval.';
 const rangeTip = (name, [best, worst], n) => tip(name, [['Rank range', B.rankText([best, worst])], ['Reliably better than', plural(n - worst, 'model')], ['Reliably worse than', plural(best - 1, 'model')], ['Too close to call', plural(worst - best, 'model')]]);
 /* The reference row's tint: stronger than the hover tint, and solid so the sticky Model cell carries it too. */
@@ -288,7 +289,7 @@ function Leaderboard({route, runs, cases, more}) {
               return <tr key={r.id} className="border-b transition-colors last:border-0 hover:bg-muted/40" style={isBase ? BASE_BG : undefined}>
                 <td className="py-2.5 pl-5 text-muted-foreground tabular-nums">{B.positionOf(m, all) ?? '—'}</td>
                 {/* Stays put while the use-case columns scroll sideways on narrower screens. */}
-                <td className="sticky left-0 z-[1] bg-card px-3 py-2.5 max-xl:shadow-[1px_0_0_var(--border)]" style={isBase ? BASE_BG : undefined}><span className="inline-flex items-center gap-1"><ModelName k={B.keyOf(r)} />{m.excluded > 0 && <sup className="text-[10px] text-muted-foreground" title={`${m.excluded} image-only cases excluded; ${m.questions} scored. Image required but not sent.`}>**</sup>}</span></td>
+                <td className="sticky left-0 z-[1] bg-card px-3 py-2.5 max-xl:shadow-[1px_0_0_var(--border)]" style={isBase ? BASE_BG : undefined}><span className="inline-flex items-center gap-1"><ModelName k={B.keyOf(r)} /><VersionsTag k={B.keyOf(r)} />{m.excluded > 0 && <sup className="text-[10px] text-muted-foreground" title={`${m.excluded} image-only cases excluded; ${m.questions} scored. Image required but not sent.`}>**</sup>}</span></td>
                 <td className="px-3 py-2.5" data-tip={tip(B.runName(r), [['Accuracy', pct(m.accuracy)], ['95% interval', ciText(ci)], ['Correct', `${m.correct}/${m.questions}`]])}>
                   <span className="flex items-center gap-3 whitespace-nowrap">
                     <span className="w-12 font-semibold tabular-nums">{pct(m.accuracy)}</span>
@@ -308,6 +309,7 @@ function Leaderboard({route, runs, cases, more}) {
     </div>
     <Notes items={[
       RANK_NOTE,
+      VERSIONS_NOTE,
       base && VS_NOTE,
       B.allCases.some(c => B.isImageTask(c.task)) && '** Image-only cases excluded when the image was not sent. N/E = not evaluated.',
       partial && '* Cost known for part of the rows.',
@@ -342,13 +344,13 @@ function LeaderList({runs, cases}) {
       {sorted.map(([r, m], i) => { const k = B.keyOf(r), id = B.ident(r), ci = m.wilson;
         return <Item key={r.id} data-flip={r.id} href={modelHref(k)} chevron={false}
           lead={<><span className="w-5 text-center text-[13px] text-muted-foreground tabular-nums">{key === 'accuracy' ? B.positionOf(m, all) : i + 1}</span><Logo k={k} size={30} className="ml-2 rounded-lg" /></>}
-          title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{key === 'accuracy' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
+          title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{B.versionsOf(k).length > 1 && <>{B.versionsOf(k).length} versions · </>}{key === 'accuracy' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
           trail={<span className="flex flex-col items-end gap-1.5">
             <span className="text-[15px] font-semibold tabular-nums">{show(m)}</span>
             {key === 'accuracy' && ci && <span className="relative block h-1.5 w-14" aria-hidden="true"><i className="absolute inset-x-0 top-[2.5px] h-px bg-border" /><i className="absolute top-0.5 h-0.5 rounded-full bg-foreground/25" style={{left: cx(ci[0]), width: `calc(${cx(ci[1])} - ${cx(ci[0])})`}} /><b className="absolute top-0 h-1.5 w-[3px] -translate-x-1/2 rounded-[1px]" style={{left: cx(m.accuracy), background: B.runColor(r)}} /></span>}
           </span>} />; })}
     </List></div>
-    <Notes items={[key === 'accuracy' && RANK_NOTE, B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => B.ident(r).short).join(', ')}.`, 'Tap a model for its fit by use case.']} />
+    <Notes items={[key === 'accuracy' && RANK_NOTE, VERSIONS_NOTE, B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => B.ident(r).short).join(', ')}.`, 'Tap a model for its fit by use case.']} />
   </>;
 }
 

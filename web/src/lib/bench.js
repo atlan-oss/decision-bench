@@ -7,7 +7,7 @@ import {imageInputExclusion} from './eligibility.js';
 export let data = null;
 export let allCases = [];
 export let caseMap = new Map();
-export let RUNS = [], PARTIAL = [], DATASETS = [];
+export let RUNS = [], LISTED = [], PARTIAL = [], DATASETS = [];
 export let MODELS = {}, ORDER = [];
 let recordMap = new Map(), rowsByTask = new Map(), dsByRow = new Map(), CAT_ORDER = [], TASK_ORDER = [];
 const statCache = new Map(), metricCache = new Map(), rankCache = new Map();
@@ -25,7 +25,7 @@ const PALETTE = ['#2563eb', '#7c3aed', '#0f766e', '#d97706', '#db2777', '#0891b2
 function registerModel(m, configured) {
   if (!m?.id || MODELS[m.id]) return;
   const hash = [...m.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0), vendor = m.vendor || '', logo = data?.logos?.[vendor];
-  MODELS[m.id] = {id: m.id, name: m.label || m.id, short: m.short_label || m.label || m.id, vendor, iface: IFACE[m.provider] || m.provider || '', provider: m.provider, color: m.color || PALETTE[hash % PALETTE.length], logo: logo ? `assets/logos/${logo}.png` : null, vision: !!m.vision, configured, api_model: m.api_model, request: m.request, pricing: m.pricing};
+  MODELS[m.id] = {id: m.id, name: m.label || m.id, short: m.short_label || m.label || m.id, vendor, iface: IFACE[m.provider] || m.provider || '', provider: m.provider, color: m.color || PALETTE[hash % PALETTE.length], logo: logo ? `assets/logos/${logo}.png` : null, vision: !!m.vision, configured, api_model: m.api_model, request: m.request, pricing: m.pricing, version: m.version, variant_of: m.variant_of};
   ORDER.push(m.id);
 }
 export const keyOf = r => r.model_id || r.model?.id || r.config?.model_id;
@@ -49,6 +49,16 @@ function collectRuns() {
   const all = [...by.values()].sort(byOrder);
   RUNS = all.filter(r => r.coverage?.full !== false);
   PARTIAL = all.filter(r => r.coverage?.full === false);
+}
+/* Versions are one model on another host or in another number format (variant_of in config/models.json). LISTED, which
+   the lists and ranks use, has only the main one, so a model with many versions takes one place. A version whose main
+   entry has no full run stays listed. */
+const mainOf = k => MODELS[k]?.variant_of || k;
+const listed = () => { const ran = new Set(RUNS.map(keyOf)); return RUNS.filter(r => { const k = keyOf(r), main = mainOf(k); return main === k || !ran.has(main); }); };
+/* Every run of the model that k is a version of, the main one first; empty when there is only one. */
+export function versionsOf(k) {
+  const main = mainOf(k), runs = [...RUNS, ...PARTIAL].filter(r => mainOf(keyOf(r)) === main);
+  return runs.length > 1 ? runs.sort((a, b) => (keyOf(b) === main) - (keyOf(a) === main)) : [];
 }
 export const hasResults = () => RUNS.length > 0;
 export const rawResult = (runId, caseId) => recordMap.get(`${runId}:${caseId}`);
@@ -247,7 +257,7 @@ export const ranks = (runs, cases) => rankView(runs, cases).ranks;
 const CALL_CODES = ['ahead', 'behind', 'close'];
 export function defaultRankViews() {
   const cases = rowsInOrder();
-  rankView(evaluated(RUNS, cases), cases);
+  rankView(evaluated(LISTED, cases), cases);
   return [...rankCache].map(([key, {ranks, gaps}]) => {
     const ids = [...ranks.keys()], at = new Map(ids.map((id, i) => [id, i])), pairs = [];
     ids.forEach((a, i) => { for (const [b, g] of gaps.get(a)) if (at.get(b) > i) pairs.push([i, at.get(b), g.gap, g.lo, g.hi, g.rows, g.wins, g.losses, CALL_CODES.indexOf(g.call)]); });
@@ -277,7 +287,7 @@ export function pairGap(runs, cases, a, b) {
 export const positionOf = (m, ms) => m.questions ? 1 + ms.filter(o => o.accuracy > m.accuracy).length : null;
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 export const rankText = s => !s ? '—' : s[0] === s[1] ? ordinal(s[0]) : `${ordinal(s[0])}–${ordinal(s[1])}`;
-export function bestOn(t) { const rows = taskRows(t); return RUNS.map(r => [r, subsetMetrics(r, rows)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0] || null; }
+export function bestOn(t) { const rows = taskRows(t); return LISTED.map(r => [r, subsetMetrics(r, rows)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0] || null; }
 export const evaluated = (rs, cases) => rs.filter(r => subsetMetrics(r, cases).questions > 0);
 
 /* ---------- Compare: a few models side by side, row by row ---------- */
@@ -354,6 +364,7 @@ export function init(json, datasetsDoc) {
   const acc = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).accuracy]));
   ORDER.sort((a, b) => (acc.get(b) ?? -1) - (acc.get(a) ?? -1));
   RUNS.sort(byOrder);
+  LISTED = listed();
   /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
   if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }

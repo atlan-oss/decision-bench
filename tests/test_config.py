@@ -30,6 +30,21 @@ class Config(unittest.TestCase):
             with self.assertRaises(config.ConfigError):
                 config.get_model("missing")
 
+    def test_a_version_names_a_main_entry_and_both_have_a_version_name(self):
+        main = dict(fixtures.MODELS["models"][0], version="Vendor API")
+        other = dict(main, id="fake-fp8", version="FP8", variant_of=main["id"])
+        unnamed = {k: v for k, v in main.items() if k != "version"}
+        bad = [[main, dict(other, variant_of="missing")], [main, dict(other, variant_of="fake-fp8")],
+               [main, other, dict(other, id="fake-int4", variant_of="fake-fp8")],
+               [main, dict(other, version=" ")], [unnamed, other], [main, dict(other, vendor="Someone else")]]
+        with fixtures.repo() as root:
+            for models in bad:
+                self.write(root, models)
+                with self.assertRaises(config.ConfigError, msg=str(models)):
+                    config.load_models()
+            self.write(root, [other, main])
+            self.assertEqual([m["id"] for m in config.load_models()], ["fake-fp8", main["id"]])
+
     def test_image_limits_are_positive_ordered_sides(self):
         decisions = {"id": "decider", "label": "Decider", "vendor": "Test", "provider": "openrouter-decisions",
                      "model": "test/decider", "vision": True}

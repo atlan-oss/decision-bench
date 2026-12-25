@@ -33,7 +33,7 @@ REQUEST_KEYS = {
     "codex-cli": {"reasoning_effort"},
 }
 MODEL_KEYS = {"id", "label", "short_label", "vendor", "provider", "model", "color", "request", "pricing", "notes",
-              "vision"}
+              "vision", "version", "variant_of"}
 PRICING_KEYS = {"input_per_mtok", "image_input_per_mtok", "cached_input_per_mtok", "output_per_mtok", "source_url", "as_of", "note"}
 
 
@@ -94,6 +94,8 @@ def _check_model(m):
         raise ConfigError(f"{where}: revision must be a full 40-character Hub commit id")
     if "vision" in m and not isinstance(m["vision"], bool):
         raise ConfigError(f"{where}: vision must be true or false")
+    if "version" in m and (not isinstance(m["version"], str) or not m["version"].strip()):
+        raise ConfigError(f"{where}: version must be a non-empty string")
     pricing = m.get("pricing")
     if pricing is not None:
         if set(pricing) - PRICING_KEYS:
@@ -121,6 +123,17 @@ def load_models():
         raise ConfigError("config/models.json: duplicate model ids")
     for m in models:
         _check_model(m)
+    by_id = {m["id"]: m for m in models}
+    for m in models:
+        if "variant_of" not in m:
+            continue
+        where, main = f"config/models.json model {m['id']!r}", by_id.get(m["variant_of"])
+        if main is None or "variant_of" in main:
+            raise ConfigError(f"{where}: variant_of must be the id of a main entry")
+        if main["vendor"] != m["vendor"]:
+            raise ConfigError(f"{where}: variant_of must name a model of the same vendor")
+        if "version" not in m or "version" not in main:
+            raise ConfigError(f"{where}: this entry and its main entry both need a version")
     return models
 
 

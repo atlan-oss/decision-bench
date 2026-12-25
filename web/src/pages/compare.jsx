@@ -45,7 +45,7 @@ function ModelCard({route, keys, i, run, rows}) {
       {keys.length > 2 && <Button variant="ghost" size="icon-sm" data-track="compare_remove" aria-label={`Remove ${B.ident(run).name}`} onClick={() => go(pickHref(route, keys.filter((_, j) => j !== i)))}><XIcon /></Button>}
     </div>
     <div className="mt-5 font-pixel text-5xl leading-none tabular-nums">{pct(m.accuracy)}</div>
-    <div className={cn(LABEL, 'mt-2')}>Accuracy · #{B.positionOf(m, B.RUNS.map(r => B.subsetMetrics(r, B.allCases)))} of {B.RUNS.length}</div>
+    <div className={cn(LABEL, 'mt-2')}>Accuracy · #{B.positionOf(m, B.LISTED.map(r => B.subsetMetrics(r, B.allCases)))} of {B.LISTED.length}</div>
     <dl className="mt-5 grid grid-cols-3 gap-3 border-t pt-3">
       {stat('Wrong', num(wrong), `Rows it got wrong, of the ${num(rows.length)} every picked model was scored on`)}
       {stat(keys.length === 2 ? 'Only it right' : 'Alone right', num(alone), 'Rows it got right while every other picked model got wrong')}
@@ -97,6 +97,8 @@ function Hero({route, keys, runs, rows}) {
 
 /* Each pair's verdict, from the paired bootstrap behind the leaderboard's rank range. One pair takes over 100 ms, so
    they are worked out one at a time after the page has painted. */
+/* The models each verdict is adjusted for: the leaderboard's, plus any picked version that it does not list. */
+const pool = runs => [...new Set([...B.LISTED, ...runs])];
 function usePairs(runs) {
   const key = runs.map(r => r.id).join(), [got, setGot] = useState({key: null, gaps: new Map()});
   useEffect(() => {
@@ -105,7 +107,7 @@ function usePairs(runs) {
     const step = k => {
       if (k >= pairs.length) return;
       const [i, j] = pairs[k];
-      gaps = new Map(gaps).set(`${i}-${j}`, B.pairGap(B.RUNS, B.allCases, runs[i].id, runs[j].id));
+      gaps = new Map(gaps).set(`${i}-${j}`, B.pairGap(pool(runs), B.allCases, runs[i].id, runs[j].id));
       setGot({key, gaps});
       t = setTimeout(() => step(k + 1), 0);
     };
@@ -116,7 +118,7 @@ function usePairs(runs) {
 }
 
 function Verdicts({runs}) {
-  const gaps = usePairs(runs), others = B.evaluated(B.RUNS, B.allCases).length - 1;
+  const gaps = usePairs(runs), others = B.evaluated(pool(runs), B.allCases).length - 1;
   const pairs = runs.flatMap((_, i) => runs.slice(i + 1).map((__, j) => [i, i + 1 + j]));
   return <div className="mt-6">
     <div className="mb-2 flex items-center justify-between gap-3">

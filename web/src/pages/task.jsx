@@ -44,8 +44,8 @@ export function TaskPage({id: t}) {
     [ListChecksIcon, 'Chooses', B.taskPicks(t) || `One of ${nOpts} options`, i.per_row_options ? 'The options come with each row' : `${nOpts} options, the same for every row`],
     [BadgeCheckIcon, 'Checked against', cap(i.label_origin || 'the source'), cap(by)],
   ];
-  const metrics = B.evaluated(B.RUNS, rows).map(r => [r, B.subsetMetrics(r, rows)]).sort(([, a], [, b]) => b.accuracy - a.accuracy);
-  const excluded = B.RUNS.filter(r => rows.some(c => B.exclusionReason(r.id, c.id)));
+  const metrics = B.evaluated(B.LISTED, rows).map(r => [r, B.subsetMetrics(r, rows)]).sort(([, a], [, b]) => b.accuracy - a.accuracy);
+  const excluded = B.LISTED.filter(r => rows.some(c => B.exclusionReason(r.id, c.id)));
   const list = rows.slice().sort((a, b) => { if (sort === 'hardest') { const sa = B.caseStats(a), sb = B.caseStats(b); return (sa.n ? sa.ok / sa.n : 1) - (sb.n ? sb.ok / sb.n : 1); } if (sort === 'title') return B.caseTitle(a).localeCompare(B.caseTitle(b)); return 0; });
   const shown = all ? list : list.slice(0, 40);
   return <>
