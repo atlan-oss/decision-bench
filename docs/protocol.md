@@ -80,6 +80,12 @@ all rows, on a scale of 0 to 100. A wrong answer costs most when the model was s
 probabilities counts, not their size. Answers with the same probability share one accuracy, so a model that gives every
 answer the same probability has an index equal to its accuracy. A row with no valid answer is the least sure.
 
+The index and everything built on it (the rank range and the pair verdicts) leave out the rows whose key is in dispute.
+A key is in dispute when at least 9 in 10 of the full runs scored on the row give the same answer and that answer is not
+the key. On such a row every model is wrong by the key, but the model most sure of the common answer would lose the
+most. Accuracy still counts these rows as wrong, so it matches the published scores. The rule needs at least ten full
+runs, and the set of rows can change when a model is added.
+
 The site's rank range column is a 95% range of plausible places for each model on that index, after
 Mogstad, Romano, Shaikh and Wilhelm, *Inference for Ranks*. The index of each pair of models is compared on the rows both were scored on.
 Rows are resampled within their task (1,000 draws, fixed seed), with one draw shared by all models, so the pairing is

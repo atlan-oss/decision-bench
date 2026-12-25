@@ -113,7 +113,7 @@ export function subsetMetrics(run, cases) {
   if (metricCache.has(key)) return metricCache.get(key);
   const recs = cases.map(c => result(run.id, c.id)).filter(Boolean);
   const scores = recs.flatMap(r => r.scores), n = scores.length, correct = scores.filter(s => s.correct).length;
-  const index = decisionIndex(recs.map(rowScore));
+  const index = decisionIndex(cases.filter(c => !disputed(c)).map(c => rowScore(result(run.id, c.id))));
   const known = recs.map(r => r.cost_usd).filter(v => v != null);
   const bins = []; for (let i = 0; i < 10; i++) bins.push({lo: i / 10, hi: (i + 1) / 10, count: 0, conf: 0, acc: 0});
   for (const s of scores) { if (s.confidence == null) continue; const b = bins[Math.min(9, Math.floor(s.confidence * 10))]; b.count++; b.conf += s.confidence; b.acc += s.correct ? 1 : 0; }
@@ -254,7 +254,7 @@ function sd(values) {
 function mulberry32(seed) {
   return () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const scoreOn = (run, c) => rowScore(result(run.id, c.id));
+const scoreOn = (run, c) => disputed(c) ? null : rowScore(result(run.id, c.id));
 /* Rank spreads and pairwise gaps for the runs with scored rows in this view, keyed by run id. */
 function rankView(runs, cases) {
   const scored = evaluated(runs, cases);
@@ -341,6 +341,14 @@ export function caseStats(c) {
   }
   const st = {n, ok, wrong, picks, dots}; statCache.set(c.id, st); return st;
 }
+/* A row whose key is in dispute: at least nine in ten of the models scored on it give one same answer that is not the
+   key. The index and the rank leave these rows out, because a model sure of that answer would lose the most on them;
+   accuracy still counts them. With fewer than ten models an agreement says too little, and no row is in dispute. */
+const DISPUTE_SHARE = .9, DISPUTE_MODELS = 10;
+export function disputed(c) {
+  const st = caseStats(c);
+  return st.n >= DISPUTE_MODELS && Object.entries(st.wrong).some(([label, n]) => label !== 'null' && n >= DISPUTE_SHARE * st.n);
+}
 
 /* viewer.json (viewer_format 2) packs each run's results as positional rows; see decision_bench/viewer.py. Expand
    them to the published result shape, taking question_id, type, gold and the label's text from the row's question. */
@@ -381,6 +389,7 @@ export function init(json, datasetsDoc) {
   const index = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).index]));
   ORDER.sort((a, b) => (index.get(b) ?? -1) - (index.get(a) ?? -1));
   RUNS.sort(byOrder);
+  statCache.clear();  /* the order above read the row statistics; they list the models in the final order */
   /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
   if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }

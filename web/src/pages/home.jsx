@@ -184,7 +184,8 @@ const ASC = ['latency', 'cost', 'tokens', 'ece', 'brier', 'errors'];
 /* Why a model has its rank range: the models it reliably beats, those that reliably beat it, and the rest. */
 const VENDOR_RUN = {'reproduced-from-weights': 'The vendor made the published run. The maintainers reproduced it from the public weights.', 'reproduced-at-endpoint': "The vendor made the published run. The maintainers reproduced it at the vendor's endpoint."};
 const VENDOR_RUN_NOTE = 'Vendor run: the vendor made the published run and the maintainers reproduced it, from the public weights or at the vendor\'s endpoint; hover the mark to see which. The maintainers ran every other result.';
-const INDEX_TIP = 'Decision index, 0 to 100. The model answers only the share of rows it is most sure of; the index is its accuracy averaged over every share, from its surest answer to all rows. A wrong answer costs most when the model was sure of it.';
+const INDEX_TIP = 'Decision index, 0 to 100. The model answers only the share of rows it is most sure of; the index is its accuracy averaged over every share, from its surest answer to all rows. A wrong answer costs most when the model was sure of it. Rows whose key is in dispute are left out.';
+const disputeNote = cases => { const n = cases.filter(B.disputed).length; return n > 0 && `${plural(n, 'row')} left out of the index and the rank: on each, at least 9 in 10 models give the same answer and it is not the key, so the key is in dispute. Accuracy still counts them as wrong. They are marked in the list of rows at the end of this page.`; };
 const RANK_NOTE = '# is the order by the decision index. Index: the model answers only the share of rows it is most sure of, and the index is its accuracy averaged over every share, from its surest answer to all rows, so a wrong answer costs most when the model was sure of it. Rank range: the places a model could hold at 95% confidence, from comparing the index of each pair of models on the rows both were scored on; a range from 1st means no model is reliably ahead of it. Hover a range to see how many models are reliably ahead or behind.';
 const VS_NOTE = 'vs: each model against the model you pick, on the rows both were scored on. Ahead or Behind means the gap in the index holds at 95% confidence; Too close means it could be noise. The numbers count the rows only this model got right, then the rows only the picked model got right. Hover for the gap and its interval.';
 const rangeTip = (name, [best, worst], n) => tip(name, [['Rank range', B.rankText([best, worst])], ['Reliably better than', plural(n - worst, 'model')], ['Reliably worse than', plural(best - 1, 'model')], ['Too close to call', plural(worst - best, 'model')]]);
@@ -313,6 +314,7 @@ function Leaderboard({route, runs, cases, more}) {
     </div>
     <Notes items={[
       RANK_NOTE,
+      disputeNote(cases),
       base && VS_NOTE,
       runs.some(r => B.ident(r).vendorRun) && VENDOR_RUN_NOTE,
       B.allCases.some(c => B.isImageTask(c.task)) && '** Image-only cases excluded when the image was not sent. N/E = not evaluated.',
@@ -350,7 +352,7 @@ function LeaderList({runs, cases}) {
           title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{key === 'index' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
           trail={<span className="text-[15px] font-semibold tabular-nums">{show(m)}</span>} />; })}
     </List></div>
-    <Notes items={[key === 'index' && RANK_NOTE, B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => B.ident(r).short).join(', ')}.`, 'Tap a model for its fit by use case.']} />
+    <Notes items={[key === 'index' && RANK_NOTE, key === 'index' && disputeNote(cases), B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => B.ident(r).short).join(', ')}.`, 'Tap a model for its fit by use case.']} />
   </>;
 }
 
@@ -387,7 +389,7 @@ function HardestRows({cases}) {
   const items = cases.map(c => ({c, st: B.caseStats(c)})).filter(x => x.st.n >= 2 && x.st.ok < x.st.n).sort((a, b) => (b.st.n - b.st.ok) / b.st.n - (a.st.n - a.st.ok) / a.st.n || b.st.n - a.st.n).slice(0, 12);
   if (!items.length) return <p className="text-sm text-muted-foreground">Every evaluated model agrees with every answer key in this selection.</p>;
   return <>
-    <List className="md:hidden">{items.map(({c, st}) => <Item key={c.id} href={rowHref(c)} wrap title={B.caseTitle(c)} sub={`${B.taskName(c.task)} · key: ${B.goldText(c)}`}
+    <List className="md:hidden">{items.map(({c, st}) => <Item key={c.id} href={rowHref(c)} wrap title={B.caseTitle(c)} sub={`${B.taskName(c.task)} · key: ${B.goldText(c)}${B.disputed(c) ? ' · key in dispute' : ''}`}
       trail={<span className="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums"><span className="font-medium text-foreground">{st.ok}</span>/{st.n}</span>} />)}</List>
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs max-md:hidden"><TableScroll label="Row comparison table">
       <table className="w-full text-sm">
@@ -396,7 +398,7 @@ function HardestRows({cases}) {
           <tr key={c.id} onClick={e => { if (!e.target.closest('a')) go(rowHref(c)); }} className="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/40">
             <td className="max-w-[360px] py-2.5 pl-5"><a href={rowHref(c)} className="line-clamp-2 font-medium hover:underline">{B.caseTitle(c)}</a></td>
             <td className="px-3 py-2.5 text-muted-foreground">{B.taskName(c.task)}</td>
-            <td className="px-3 py-2.5"><Badge variant="good">{B.goldText(c)}</Badge></td>
+            <td className="px-3 py-2.5"><Badge variant="good">{B.goldText(c)}</Badge>{B.disputed(c) && <Badge variant="outline" className="ml-1.5 font-normal whitespace-nowrap" title="At least 9 in 10 models give the same answer and it is not the key. The index and the rank leave this row out.">Key in dispute</Badge>}</td>
             <td className="px-3 py-2.5 text-muted-foreground">{Object.entries(st.wrong).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n}× ${l === 'null' ? 'no answer' : l.replaceAll('_', ' ')}`).join(', ')}</td>
             <td className="py-2.5 pr-5 text-right"><Strip st={st} /></td>
           </tr>))}</tbody>

@@ -138,3 +138,22 @@ test('the published board is in index order and its first model has a range from
   assert.ok(index(first) >= B.subsetMetrics(first, B.allCases).accuracy, 'the best model is more often right where it is sure');
   assert.equal(B.ranks(B.RUNS, B.allCases).get(first.id)[0], 1);
 });
+
+test('a row is in dispute when nine in ten models give one answer that is not the key', () => {
+  const out = B.allCases.filter(B.disputed);
+  assert.ok(out.length > 0 && out.length < B.allCases.length / 20, 'a few rows of the published board are in dispute');
+  for (const c of out) {
+    const st = B.caseStats(c), most = Math.max(...Object.entries(st.wrong).filter(([label]) => label !== 'null').map(([, n]) => n));
+    assert.ok(most >= .9 * st.n, `${c.id}: ${most} of ${st.n} models give one answer that is not the key`);
+  }
+  const allRight = B.allCases.find(c => B.caseStats(c).ok === B.caseStats(c).n);
+  assert.equal(B.disputed(allRight), false);
+});
+
+test('rows in dispute count for accuracy and not for the index or the rank', () => {
+  const out = B.allCases.filter(B.disputed), kept = B.allCases.filter(c => !B.disputed(c)), [a, b] = B.RUNS;
+  assert.equal(B.subsetMetrics(a, out).index, null);
+  assert.equal(B.subsetMetrics(a, out).questions, out.length);
+  assert.equal(B.subsetMetrics(a, B.allCases).index, B.subsetMetrics(a, kept).index);
+  assert.equal(B.versus(B.RUNS, B.allCases, a.id).get(b.id).rows, kept.filter(c => B.result(a.id, c.id) && B.result(b.id, c.id)).length);
+});

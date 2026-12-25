@@ -121,7 +121,7 @@ function Verdicts({runs}) {
   return <div className="mt-6">
     <div className="mb-2 flex items-center justify-between gap-3">
       <span className={LABEL}>{pairs.length === 1 ? 'Verdict' : 'Verdict, pair by pair'}</span>
-      <Tip content={`Each pair on the rows both were scored on. A model is ahead only when the gap in the decision index holds at 95% confidence, adjusted for comparing each model with the other ${num(others)}; otherwise the pair is too close to call.`}><span tabIndex={0} className="cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-4">How is this decided?</span></Tip>
+      <Tip content={`Each pair on the rows both were scored on. Rows whose key is in dispute are left out. A model is ahead only when the gap in the decision index holds at 95% confidence, adjusted for comparing each model with the other ${num(others)}; otherwise the pair is too close to call.`}><span tabIndex={0} className="cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-4">How is this decided?</span></Tip>
     </div>
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{pairs.map(([i, j]) => {
       const a = runs[i], b = runs[j], g = gaps.get(`${i}-${j}`), lead = g?.call === 'ahead' ? i : g?.call === 'behind' ? j : null;
