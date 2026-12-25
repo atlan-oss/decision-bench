@@ -35,7 +35,7 @@ function ModelSelect({value, taken, onChange, placeholder, className}) {
 
 /* One card per picked model: its slot colour and marker, overall accuracy, and how it did on the shared rows. */
 function ModelCard({route, keys, i, run, rows}) {
-  const m = B.subsetMetrics(run, B.allCases), wrong = rows.filter(x => !x.oks[i]).length, alone = rows.filter(x => x.oks[i] && x.oks.filter(Boolean).length === 1).length;
+  const m = B.subsetMetrics(run, B.allCases), place = B.placeOf(run), wrong = rows.filter(x => !x.oks[i]).length, alone = rows.filter(x => x.oks[i] && x.oks.filter(Boolean).length === 1).length;
   const stat = (label, value, title) => <div title={title} className="min-w-0"><dd className="font-mono text-lg font-medium tabular-nums">{value}</dd><dt className={LABEL}>{label}</dt></div>;
   return <div className="relative overflow-hidden rounded-xl border bg-card/90 p-4 pt-5 shadow-xs backdrop-blur-sm">
     <i aria-hidden="true" className="absolute inset-x-0 top-0 h-1" style={{background: SLOTS[i][0]}} />
@@ -45,7 +45,7 @@ function ModelCard({route, keys, i, run, rows}) {
       {keys.length > 2 && <Button variant="ghost" size="icon-sm" data-track="compare_remove" aria-label={`Remove ${B.ident(run).name}`} onClick={() => go(pickHref(route, keys.filter((_, j) => j !== i)))}><XIcon /></Button>}
     </div>
     <div className="mt-5 font-pixel text-5xl leading-none tabular-nums">{pct(m.accuracy)}</div>
-    <div className={cn(LABEL, 'mt-2')}>Accuracy · #{B.positionOf(m, B.RUNS.map(r => B.subsetMetrics(r, B.allCases)))} of {B.RUNS.length}</div>
+    <div className={cn(LABEL, 'mt-2')}>Accuracy · {place ? `#${place} of ${B.LISTED.length}` : B.ident(run).setup}</div>
     <dl className="mt-5 grid grid-cols-3 gap-3 border-t pt-3">
       {stat('Wrong', num(wrong), `Rows it got wrong, of the ${num(rows.length)} every picked model was scored on`)}
       {stat(keys.length === 2 ? 'Only it right' : 'Alone right', num(alone), 'Rows it got right while every other picked model got wrong')}
@@ -105,7 +105,7 @@ function usePairs(runs) {
     const step = k => {
       if (k >= pairs.length) return;
       const [i, j] = pairs[k];
-      gaps = new Map(gaps).set(`${i}-${j}`, B.pairGap(B.RUNS, B.allCases, runs[i].id, runs[j].id));
+      gaps = new Map(gaps).set(`${i}-${j}`, B.pairGap(runs[i], runs[j], B.allCases));
       setGot({key, gaps});
       t = setTimeout(() => step(k + 1), 0);
     };
@@ -116,12 +116,12 @@ function usePairs(runs) {
 }
 
 function Verdicts({runs}) {
-  const gaps = usePairs(runs), others = B.evaluated(B.RUNS, B.allCases).length - 1;
+  const gaps = usePairs(runs);
   const pairs = runs.flatMap((_, i) => runs.slice(i + 1).map((__, j) => [i, i + 1 + j]));
   return <div className="mt-6">
     <div className="mb-2 flex items-center justify-between gap-3">
       <span className={LABEL}>{pairs.length === 1 ? 'Verdict' : 'Verdict, pair by pair'}</span>
-      <Tip content={`Each pair on the rows both were scored on. A model is ahead only when the gap holds at 95% confidence, adjusted for comparing each model with the other ${num(others)}; otherwise the pair is too close to call.`}><span tabIndex={0} className="cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-4">How is this decided?</span></Tip>
+      <Tip content={`Each pair on the rows both were scored on. A model is ahead only when the gap holds at 95% confidence, adjusted for comparing each model with the others on the leaderboard; otherwise the pair is too close to call.`}><span tabIndex={0} className="cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-4">How is this decided?</span></Tip>
     </div>
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{pairs.map(([i, j]) => {
       const a = runs[i], b = runs[j], g = gaps.get(`${i}-${j}`), lead = g?.call === 'ahead' ? i : g?.call === 'behind' ? j : null;

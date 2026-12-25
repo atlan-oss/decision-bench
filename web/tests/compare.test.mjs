@@ -21,7 +21,7 @@ test('with no usable pick the page opens on the top two models', () => {
 });
 
 test('a split row is one where the models disagree, and it matches the pair verdict', () => {
-  const [a, b] = B.RUNS, rows = B.splits([a, b], B.allCases), g = B.pairGap(B.RUNS, B.allCases, a.id, b.id);
+  const [a, b] = B.RUNS, rows = B.splits([a, b], B.allCases), g = B.pairGap(a, b, B.allCases);
   const split = rows.filter(r => r.kind === 'split');
   assert.equal(rows.length, g.rows);
   assert.equal(split.filter(r => r.oks[0]).length, g.wins);

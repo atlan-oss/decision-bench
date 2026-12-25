@@ -30,7 +30,7 @@ test('the packed viewer results expand to the published results', () => {
 
 test('the stored default rank views equal drawing them in the browser', {skip: !read('viewer.json').rank_views && 'build first'}, () => {
   const viewer = read('viewer.json'), {rank_views, ...bare} = viewer, view = () => {
-    const cases = B.rowsInOrder(), runs = B.evaluated(B.RUNS, cases);
+    const cases = B.rowsInOrder(), runs = B.evaluated(B.LISTED, cases);
     return {ranks: B.ranks(runs, cases), gaps: new Map(runs.map(r => [r.id, B.versus(runs, cases, r.id)]))};
   };
   B.init(viewer, null);

@@ -7,7 +7,7 @@ import {imageInputExclusion} from './eligibility.js';
 export let data = null;
 export let allCases = [];
 export let caseMap = new Map();
-export let RUNS = [], PARTIAL = [], DATASETS = [];
+export let RUNS = [], LISTED = [], PARTIAL = [], DATASETS = [];
 export let MODELS = {}, ORDER = [];
 let recordMap = new Map(), rowsByTask = new Map(), dsByRow = new Map(), CAT_ORDER = [], TASK_ORDER = [];
 const statCache = new Map(), metricCache = new Map(), rankCache = new Map();
@@ -25,7 +25,7 @@ const PALETTE = ['#2563eb', '#7c3aed', '#0f766e', '#d97706', '#db2777', '#0891b2
 function registerModel(m, configured) {
   if (!m?.id || MODELS[m.id]) return;
   const hash = [...m.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 0), vendor = m.vendor || '', logo = data?.logos?.[vendor];
-  MODELS[m.id] = {id: m.id, name: m.label || m.id, short: m.short_label || m.label || m.id, vendor, iface: IFACE[m.provider] || m.provider || '', provider: m.provider, color: m.color || PALETTE[hash % PALETTE.length], logo: logo ? `assets/logos/${logo}.png` : null, vision: !!m.vision, configured, api_model: m.api_model, request: m.request, pricing: m.pricing};
+  MODELS[m.id] = {id: m.id, name: m.label || m.id, short: m.short_label || m.label || m.id, vendor, iface: IFACE[m.provider] || m.provider || '', provider: m.provider, color: m.color || PALETTE[hash % PALETTE.length], logo: logo ? `assets/logos/${logo}.png` : null, vision: !!m.vision, configured, api_model: m.api_model, request: m.request, pricing: m.pricing, setup: m.setup, setup_of: m.setup_of};
   ORDER.push(m.id);
 }
 export const keyOf = r => r.model_id || r.model?.id || r.config?.model_id;
@@ -50,6 +50,13 @@ function collectRuns() {
   RUNS = all.filter(r => r.coverage?.full !== false);
   PARTIAL = all.filter(r => r.coverage?.full === false);
 }
+const mainOf = k => MODELS[k]?.setup_of || k;
+/* Every run of the model that k is a setup of, the main one first; empty when there is only one. */
+export function setupsOf(k) {
+  const main = mainOf(k), runs = [...RUNS, ...PARTIAL].filter(r => mainOf(keyOf(r)) === main);
+  return runs.length > 1 ? runs.sort((a, b) => (keyOf(b) === main) - (keyOf(a) === main)) : [];
+}
+export const setupsLabel = k => { const n = setupsOf(k).length; return n ? `${n} setups` : ''; };
 export const hasResults = () => RUNS.length > 0;
 export const rawResult = (runId, caseId) => recordMap.get(`${runId}:${caseId}`);
 export const exclusionReason = (runId, caseId) => imageInputExclusion(caseMap.get(caseId), rawResult(runId, caseId));
@@ -247,7 +254,7 @@ export const ranks = (runs, cases) => rankView(runs, cases).ranks;
 const CALL_CODES = ['ahead', 'behind', 'close'];
 export function defaultRankViews() {
   const cases = rowsInOrder();
-  rankView(evaluated(RUNS, cases), cases);
+  rankView(evaluated(LISTED, cases), cases);
   return [...rankCache].map(([key, {ranks, gaps}]) => {
     const ids = [...ranks.keys()], at = new Map(ids.map((id, i) => [id, i])), pairs = [];
     ids.forEach((a, i) => { for (const [b, g] of gaps.get(a)) if (at.get(b) > i) pairs.push([i, at.get(b), g.gap, g.lo, g.hi, g.rows, g.wins, g.losses, CALL_CODES.indexOf(g.call)]); });
@@ -268,16 +275,24 @@ function seedRankViews(views) {
 }
 /* Every other run's gap to the reference run, keyed by run id; empty when the reference has no scored rows here. */
 export const versus = (runs, cases, refId) => rankView(runs, cases).gaps.get(refId) || new Map();
-/* Run a against run b, the same as versus(runs, cases, b).get(a), drawing only the pairs that involve a or b. */
-export function pairGap(runs, cases, a, b) {
-  const scored = evaluated(runs, cases), ia = scored.findIndex(r => r.id === a), ib = scored.findIndex(r => r.id === b);
+/* Run a against run b with the leaderboard's margins, drawing only the pairs that involve a or b. */
+export function pairGap(a, b, cases) {
+  const scored = evaluated([...new Set([...LISTED, a, b])], cases), ia = scored.indexOf(a), ib = scored.indexOf(b);
   if (ia < 0 || ib < 0) return null;
   return rankStats(scored.map(r => cases.map(c => scoreOn(r, c))), cases.map(c => c.task), new Set([ia, ib])).gaps[ib].get(ia) || null;
 }
 export const positionOf = (m, ms) => m.questions ? 1 + ms.filter(o => o.accuracy > m.accuracy).length : null;
+/* A listed run's place on all rows; null for a setup, which the leaderboard does not rank. */
+export const placeOf = r => LISTED.includes(r) ? positionOf(subsetMetrics(r, allCases), LISTED.map(o => subsetMetrics(o, allCases))) : null;
+/* The listed runs that ?models= picks, all of them without it; a setup picks the row of its model. */
+export function pickRuns(param) {
+  if (!param) return LISTED;
+  const picked = new Set(param.split(',').map(mainOf));
+  return LISTED.filter(r => picked.has(mainOf(keyOf(r))));
+}
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 export const rankText = s => !s ? '—' : s[0] === s[1] ? ordinal(s[0]) : `${ordinal(s[0])}–${ordinal(s[1])}`;
-export function bestOn(t) { const rows = taskRows(t); return RUNS.map(r => [r, subsetMetrics(r, rows)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0] || null; }
+export function bestOn(t) { const rows = taskRows(t); return LISTED.map(r => [r, subsetMetrics(r, rows)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0] || null; }
 export const evaluated = (rs, cases) => rs.filter(r => subsetMetrics(r, cases).questions > 0);
 
 /* ---------- Compare: a few models side by side, row by row ---------- */
@@ -354,6 +369,9 @@ export function init(json, datasetsDoc) {
   const acc = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).accuracy]));
   ORDER.sort((a, b) => (acc.get(b) ?? -1) - (acc.get(a) ?? -1));
   RUNS.sort(byOrder);
+  /* LISTED is what the lists and ranks use: one run per model, its main entry (setup_of in config/models.json). */
+  const ran = new Set(RUNS.map(keyOf));
+  LISTED = RUNS.filter(r => !ran.has(ident(r).setup_of));
   /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
   if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }

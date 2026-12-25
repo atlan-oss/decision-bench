@@ -80,7 +80,8 @@ Rows are resampled within their task (1,000 draws, fixed seed), with one draw sh
 kept and the tasks are treated as fixed. The best place is 1 plus the number of models reliably ahead; the worst is the
 number of models minus those reliably behind. A max-t correction makes each range hold over all of that model's
 comparisons at once. Each range is for one model, so two ranges can overlap even when one model is reliably ahead of
-the other. Partial runs are not ranked.
+the other. Partial runs are not ranked. A model with several setups (`setup_of` in `config/models.json`) is ranked
+once, by its main entry.
 
 The leaderboard's `vs` column and the Compare page give the verdict for one pair from the same draws: the accuracy gap
 on the rows both were scored on, with an interval that uses the larger of the two models' max-t margins. The pair is

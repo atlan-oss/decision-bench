@@ -2,7 +2,7 @@ import {track} from '@/lib/analytics';
 /* Filter controls bound to the URL: use case, input modality, which models are shown, search. */
 import {startTransition, useEffect, useRef, useState} from 'react';
 import {CheckIcon, ChevronDownIcon, MinusIcon, SearchIcon} from 'lucide-react';
-import {categoryOrder, catInfo, RUNS, keyOf, allCases, fullName} from '@/lib/bench';
+import {categoryOrder, catInfo, keyOf, allCases, fullName, LISTED, pickRuns} from '@/lib/bench';
 import {usePhone, haptic} from '@/lib/device';
 import {plural} from '@/lib/format';
 import {withQ, go, replace} from '@/lib/route';
@@ -53,12 +53,12 @@ export function ModalityTabs({route}) {
   );
 }
 
-export const selectedRuns = route => { const sel = route.q.get('models'); if (!sel) return RUNS; const set = new Set(sel.split(',')); return RUNS.filter(r => set.has(keyOf(r))); };
+export const selectedRuns = route => pickRuns(route.q.get('models'));
 
 /* Which models the leaderboard shows: one "All models" row that selects or clears everything (and shows a dash
    for a partial selection), then one checkbox per model. The ticks update at once; the page follows in a transition. */
 export function ModelPicker({route}) {
-  const fromUrl = selectedRuns(route).map(keyOf), [keys, setKeys] = useState(fromUrl), all = RUNS.map(keyOf);
+  const fromUrl = selectedRuns(route).map(keyOf), [keys, setKeys] = useState(fromUrl), all = LISTED.map(keyOf);
   const url = route.q.get('models') || '', phone = usePhone(), [open, setOpen] = useState(false);
   useEffect(() => { setKeys(selectedRuns(route).map(keyOf)); }, [url]); // eslint-disable-line react-hooks/exhaustive-deps
   const set = next => { track('model_selection', {selected_model_count: next.length}); setKeys(next); startTransition(() => go(withQ(route, {models: next.length === all.length ? '' : next.length ? next.join(',') : 'none'}))); };
@@ -71,7 +71,7 @@ export function ModelPicker({route}) {
         footer={<Button className="h-11 w-full rounded-xl text-[15px]" onClick={() => setOpen(false)}>Done</Button>}>
         <SheetOption role="checkbox" aria-checked={allOn === 'indeterminate' ? 'mixed' : allOn} onClick={() => { haptic(); set(allOn === true ? [] : all); }} lead={<Box on={allOn} />}>All models</SheetOption>
         <div className="mx-3 my-1 h-px bg-border" />
-        {RUNS.map(r => { const k = keyOf(r), on = keys.includes(k);
+        {LISTED.map(r => { const k = keyOf(r), on = keys.includes(k);
           return <SheetOption key={k} role="checkbox" aria-checked={on} onClick={() => { haptic(); set(all.filter(x => x === k ? !on : keys.includes(x))); }} lead={<><Box on={on} /><Logo k={k} size={20} /></>}>{fullName(k)}</SheetOption>; })}
       </BottomSheet>
     </>;
@@ -83,7 +83,7 @@ export function ModelPicker({route}) {
         <DropdownMenuCheckboxItem checked={allOn} onSelect={keep} onCheckedChange={() => set(allOn === true ? [] : all)} className="font-medium">All models<span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{n}/{all.length}</span></DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <div className="max-h-80 overflow-y-auto">
-          {RUNS.map(r => { const k = keyOf(r), on = keys.includes(k);
+          {LISTED.map(r => { const k = keyOf(r), on = keys.includes(k);
             return <DropdownMenuCheckboxItem key={k} checked={on} onSelect={keep} onCheckedChange={v => set(all.filter(x => x === k ? v : keys.includes(x)))}><ModelName k={k} link={false} /></DropdownMenuCheckboxItem>; })}
         </div>
       </DropdownMenuContent>

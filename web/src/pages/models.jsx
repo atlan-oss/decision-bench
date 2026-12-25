@@ -4,7 +4,7 @@ import * as B from '@/lib/bench';
 import {pct, pct0, ms, money, metric, plural, ciText} from '@/lib/format';
 import {href, modelHref, catHref, taskHref, rowHref, go as navigate} from '@/lib/route';
 import {cn} from '@/lib/utils';
-import {PageHeader, Crumbs, Section, ModelName, Logo, Fit, Meter, Stat, EmptyPage, Dash, Notes, Notice} from '@/components/common';
+import {PageHeader, Crumbs, Section, ModelName, Logo, Fit, Meter, Stat, SetupsTag, EmptyPage, Dash, Notes, Notice} from '@/components/common';
 import {List, Item} from '@/components/list';
 import {Reliability, Risk} from '@/components/charts';
 import {Code} from '@/components/record';
@@ -18,7 +18,7 @@ const TD = 'px-3 py-2.5 first:pl-5 last:pr-5';
 const go = h => e => { if (!e.target.closest('a,button')) navigate(h); };
 
 export function Models() {
-  const available = [...B.RUNS, ...B.PARTIAL];
+  const available = [...B.LISTED, ...B.PARTIAL];
   const published = new Set(available.map(B.keyOf));
   const keys = B.ORDER.filter(k => published.has(k));
   return <>
@@ -26,14 +26,14 @@ export function Models() {
       actions={B.RUNS.length > 1 && <Button variant="outline" asChild className="max-md:h-11 max-md:w-full max-md:rounded-xl"><a href={href('compare')}>Compare models</a></Button>} />
     <List className="md:hidden">{keys.map(k => { const m = B.M(k), run = available.find(r => B.keyOf(r) === k), mm = B.subsetMetrics(run, B.allCases);
       return <Item key={k} href={modelHref(k)} lead={<Logo k={k} size={30} className="rounded-lg" />} title={B.fullName(k)}
-        sub={[m.vendor, m.vision ? 'Text and images' : 'Text only', ms(mm.latency.p50), run.coverage?.full === false && `${run.coverage.rows_completed} rows · partial`].filter(Boolean).join(' · ')}
+        sub={[m.vendor, B.setupsLabel(k), m.vision ? 'Text and images' : 'Text only', ms(mm.latency.p50), run.coverage?.full === false && `${run.coverage.rows_completed} rows · partial`].filter(Boolean).join(' · ')}
         trail={<span className="text-[15px] font-semibold tabular-nums">{pct(mm.accuracy)}</span>} />; })}</List>
     <TableCard className="max-md:hidden">
       <table className="w-full text-sm">
         <thead><tr className="border-b"><th className={TH}>Model</th><th className={TH}>Vendor</th><th className={TH}>Interface</th><th className={TH}>Model name sent</th><th className={TH}>Input</th><th className={cn(TH, 'text-right')}>Accuracy</th><th className={cn(TH, 'text-right')}>Latency</th><th className={cn(TH, 'text-right')}>$ / 1k rows</th></tr></thead>
         <tbody>{keys.map(k => { const m = B.M(k), run = available.find(r => B.keyOf(r) === k), mm = B.subsetMetrics(run, B.allCases);
           return <tr key={k} onClick={go(modelHref(k))} className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
-            <td className={TD}><ModelName k={k} />{run.coverage?.full === false && <Badge variant="secondary" className="mt-1">{run.coverage.rows_completed} rows · partial</Badge>}</td>
+            <td className={TD}><span className="inline-flex items-center gap-2"><ModelName k={k} /><SetupsTag k={k} /></span>{run.coverage?.full === false && <Badge variant="secondary" className="mt-1">{run.coverage.rows_completed} rows · partial</Badge>}</td>
             <td className={cn(TD, 'text-muted-foreground')}>{m.vendor}</td>
             <td className={cn(TD, 'text-muted-foreground')}>{m.iface}</td>
             <td className={TD}><code className="text-muted-foreground">{m.api_model}</code></td>
@@ -46,6 +46,28 @@ export function Models() {
     </TableCard>
     <Notes items={['Cost is provider-reported where the endpoint returns it, else list price at the time of the run.', "Vendor marks identify the model's maker and remain their property."]} />
   </>;
+}
+
+function Setups({k}) {
+  const runs = B.setupsOf(k), keys = runs.map(B.keyOf);
+  if (!runs.length) return null;
+  const rows = runs.map(r => ({k: B.keyOf(r), v: B.ident(r).setup, m: B.subsetMetrics(r, B.allCases)}));
+  return <Section title="Setups" description="The same model on other hosts or in other number formats. The leaderboard lists it once, with the first result below."
+    actions={<Button variant="outline" asChild><a href={href('compare', {m: keys.slice(0, B.MAX_PICKS).join(',')})}>Compare setups</a></Button>}>
+    <List className="md:hidden">{rows.map(({k: id, v, m}) => <Item key={id} href={modelHref(id)} aria-current={id === k ? 'page' : undefined} title={v}
+      sub={[id === k && 'This page', ciText(m.wilson), ms(m.latency.p50)].filter(Boolean).join(' · ')} trail={<span className="text-[15px] font-semibold tabular-nums">{pct(m.accuracy)}</span>} />)}</List>
+    <TableCard className="max-md:hidden"><table className="w-full text-sm">
+      <thead><tr className="border-b"><th className={TH}>Setup</th><th className={TH}>Model name sent</th><th className={cn(TH, 'text-right')}>Accuracy</th><th className={cn(TH, 'text-right')}>95% interval</th><th className={cn(TH, 'text-right')}>Latency</th><th className={cn(TH, 'text-right')}>$ / 1k rows</th></tr></thead>
+      <tbody>{rows.map(({k: id, v, m}) => <tr key={id} onClick={go(modelHref(id))} className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
+        <td className={TD}><a href={modelHref(id)} aria-current={id === k ? 'page' : undefined} className="font-medium hover:underline">{v}</a>{id === k && <Badge variant="secondary" className="ml-2 font-normal">This page</Badge>}</td>
+        <td className={TD}><code className="text-muted-foreground">{B.M(id).api_model}</code></td>
+        <td className={cn(TD, 'text-right font-medium tabular-nums')}>{pct(m.accuracy)}</td>
+        <td className={cn(TD, 'text-right text-muted-foreground tabular-nums')}>{ciText(m.wilson)}</td>
+        <td className={cn(TD, 'text-right tabular-nums')}>{ms(m.latency.p50)}</td>
+        <td className={cn(TD, 'text-right tabular-nums')}>{money(m.costPer1k)}</td>
+      </tr>)}</tbody>
+    </table></TableCard>
+  </Section>;
 }
 
 export function ModelPage({id: k}) {
@@ -84,13 +106,14 @@ export function ModelPage({id: k}) {
       <p className="mt-2 text-sm text-muted-foreground">Estimate uses <a className="underline" href={run.decision_pricing.source_url} target="_blank" rel="noreferrer">Starter pricing: $49 for 60,000 units/month</a>, assuming full allowance use. Granted credits covered this run; these amounts are list-price equivalents, not actual charges. Verified {run.decision_pricing.verified_on}.</p>
     </Section>}
     {all.excluded > 0 && <Notice>{all.excluded} image-only rows excluded: the required image was not sent. Overall metrics use {all.questions} eligible rows. Downloaded run files retain the original, unadjusted results for audit.</Notice>}
+    <Setups k={k} />
     <Section title="Fit by use case" description="Fits: accuracy at or above 90% with the whole 95% interval above 85%. Risky: above 80%. Not fit: below 80%.">
-      <List className="md:hidden">{B.categoryOrder().map(c => { const cs = B.allCases.filter(x => B.catKey(x) === c && (run.coverage?.full !== false || B.rawResult(run.id, x.id))), mm = B.subsetMetrics(run, cs), best = B.RUNS.map(r => [r, B.subsetMetrics(r, cs)]).filter(([, x]) => x.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0];
+      <List className="md:hidden">{B.categoryOrder().map(c => { const cs = B.allCases.filter(x => B.catKey(x) === c && (run.coverage?.full !== false || B.rawResult(run.id, x.id))), mm = B.subsetMetrics(run, cs), best = B.LISTED.map(r => [r, B.subsetMetrics(r, cs)]).filter(([, x]) => x.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0];
         return <Item key={c} href={catHref(c)} chevron={false} title={B.catInfo(c).name} sub={best ? `Best: ${B.ident(best[0]).short}, ${pct0(best[1].accuracy)}` : ''}
           trail={<span className="flex flex-col items-end gap-1"><span className="text-[15px] font-semibold tabular-nums">{mm.questions ? pct(mm.accuracy) : '—'}</span><Fit v={B.verdict(mm)} /></span>} />; })}</List>
       <TableCard className="max-md:hidden"><table className="w-full text-sm">
         <thead><tr className="border-b"><th className={TH}>Use case</th><th className={TH}>This model</th><th className={cn(TH, 'text-right')}>Best model</th><th className={TH}>Verdict</th></tr></thead>
-        <tbody>{B.categoryOrder().map(c => { const cs = B.allCases.filter(x => B.catKey(x) === c && (run.coverage?.full !== false || B.rawResult(run.id, x.id))), mm = B.subsetMetrics(run, cs), best = B.RUNS.map(r => [r, B.subsetMetrics(r, cs)]).filter(([, x]) => x.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0];
+        <tbody>{B.categoryOrder().map(c => { const cs = B.allCases.filter(x => B.catKey(x) === c && (run.coverage?.full !== false || B.rawResult(run.id, x.id))), mm = B.subsetMetrics(run, cs), best = B.LISTED.map(r => [r, B.subsetMetrics(r, cs)]).filter(([, x]) => x.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0];
           return <tr key={c} onClick={go(catHref(c))} className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
             <td className={TD}><a href={catHref(c)} className="font-medium hover:underline">{B.catInfo(c).name}</a></td>
             <td className={TD}>{mm.questions ? <span className="flex items-center gap-3"><span className="w-12 font-semibold tabular-nums">{pct(mm.accuracy)}</span><Meter value={mm.accuracy} color={m.color} /></span> : <span className="text-muted-foreground">{mm.excluded ? 'Not evaluated: image required' : 'not run'}</span>}</td>

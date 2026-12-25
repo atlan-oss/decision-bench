@@ -89,8 +89,8 @@ test('a gap reads the same from both models and never goes past either rank rang
 });
 
 test('Compare draws only its pair and gets the same answer as the leaderboard', () => {
-  const [a, b, c] = B.RUNS;
-  for (const [x, y] of [[a, b], [b, a], [a, c]]) assert.deepEqual(B.pairGap(B.RUNS, B.allCases, x.id, y.id), B.versus(B.RUNS, B.allCases, y.id).get(x.id));
+  const [a, b, c] = B.LISTED;
+  for (const [x, y] of [[a, b], [b, a], [a, c]]) assert.deepEqual(B.pairGap(x, y, B.allCases), B.versus(B.LISTED, B.allCases, y.id).get(x.id));
 });
 
 test('position is the order by accuracy, and equal accuracy shares a position', () => {

@@ -30,6 +30,22 @@ class Config(unittest.TestCase):
             with self.assertRaises(config.ConfigError):
                 config.get_model("missing")
 
+    def test_a_setup_names_a_main_entry_and_both_have_a_setup_name(self):
+        main = dict(fixtures.MODELS["models"][0], setup="Vendor API")
+        other = dict(main, id="fake-fp8", setup="FP8", setup_of=main["id"])
+        unnamed = {k: v for k, v in main.items() if k != "setup"}
+        bad = [[main, dict(other, setup_of="missing")], [main, dict(other, setup_of="fake-fp8")],
+               [main, dict(other, setup_of=[main["id"]])],
+               [main, other, dict(other, id="fake-int4", setup_of="fake-fp8")],
+               [main, dict(other, setup=" ")], [unnamed, other], [main, dict(other, vendor="Someone else")]]
+        with fixtures.repo() as root:
+            for models in bad:
+                self.write(root, models)
+                with self.assertRaises(config.ConfigError, msg=str(models)):
+                    config.load_models()
+            self.write(root, [other, main])
+            self.assertEqual([m["id"] for m in config.load_models()], ["fake-fp8", main["id"]])
+
     def test_image_limits_are_positive_ordered_sides(self):
         decisions = {"id": "decider", "label": "Decider", "vendor": "Test", "provider": "openrouter-decisions",
                      "model": "test/decider", "vision": True}

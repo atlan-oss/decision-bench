@@ -1,7 +1,7 @@
 /* Small building blocks every page shares: model identity, verdicts, page headers, sections, breadcrumbs. */
 import {Fragment} from 'react';
 import {ChevronRightIcon, ExternalLinkIcon} from 'lucide-react';
-import {M} from '@/lib/bench';
+import {M, setupsLabel} from '@/lib/bench';
 import {modelHref} from '@/lib/route';
 import {isHttp} from '@/lib/format';
 import {cn} from '@/lib/utils';
@@ -25,6 +25,7 @@ export function ModelName({k, sub = true, link = true, short = false, className}
   const cls = cn('inline-flex min-w-0 items-center gap-2 whitespace-nowrap', className);
   return link ? <a href={modelHref(k)} className={cn(cls, 'hover:[&>span:nth-child(2)]:underline')}>{inner}</a> : <span className={cls}>{inner}</span>;
 }
+export const SetupsTag = ({k}) => setupsLabel(k) && <Badge variant="secondary" className="shrink-0 font-normal">{setupsLabel(k)}</Badge>;
 
 const FIT = {ok: 'good', risk: 'warn', no: 'bad', na: 'secondary'};
 export const Fit = ({v}) => (
