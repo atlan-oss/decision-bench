@@ -93,7 +93,48 @@ test('Compare draws only its pair and gets the same answer as the leaderboard', 
   for (const [x, y] of [[a, b], [b, a], [a, c]]) assert.deepEqual(B.pairGap(B.RUNS, B.allCases, x.id, y.id), B.versus(B.RUNS, B.allCases, y.id).get(x.id));
 });
 
-test('position is the order by accuracy, and equal accuracy shares a position', () => {
-  const ms = [{questions: 10, accuracy: .9}, {questions: 10, accuracy: .8}, {questions: 10, accuracy: .9}, {questions: 0, accuracy: null}];
+/* Index rows are [correct, questions, confidence]. */
+const sure = (right, confidence) => [right ? 1 : 0, 1, confidence];
+
+test('with one confidence for every answer the index is the accuracy', () => {
+  assert.equal(B.decisionIndex([sure(true, .8), sure(false, .8), sure(true, .8), sure(true, .8)]), .75);
+  assert.equal(B.decisionIndex([[1, 1], [0, 1]]), .5);
+  assert.equal(B.decisionIndex([null, null]), null);
+});
+
+test('a wrong answer costs more when the model was sure of it', () => {
+  const wrongWhenUnsure = [sure(true, .9), sure(true, .8), sure(true, .7), sure(false, .2)];
+  const wrongWhenSure = [sure(false, .9), sure(true, .8), sure(true, .7), sure(true, .2)];
+  assert.equal(B.decisionIndex(wrongWhenUnsure), (1 + 1 + 1 + .75) / 4);
+  assert.equal(B.decisionIndex(wrongWhenSure), (0 + 1 / 2 + 2 / 3 + .75) / 4);
+});
+
+test('answers with the same confidence share the accuracy of their block', () => {
+  const rows = [sure(true, 1), sure(false, 1), sure(true, .5)];
+  assert.equal(B.decisionIndex(rows), B.decisionIndex([rows[1], rows[0], rows[2]]));
+  assert.equal(B.decisionIndex(rows), (1 / 2 + 1 / 2 + 2 / 3) / 3);
+});
+
+test('no answer counts as the least sure', () => {
+  assert.equal(B.decisionIndex([sure(true, .9), sure(false, undefined)]), B.decisionIndex([sure(true, .9), sure(false, 0)]));
+});
+
+test('the rank separates two models of equal accuracy when only one is wrong where it is sure', () => {
+  const tasks = tasksOf(10, 30);
+  const careful = tasks.map((_, r) => sure(r % 10 !== 0, r % 10 === 0 ? .3 : .9));
+  const rash = tasks.map((_, r) => sure(r % 10 !== 0, r % 10 === 0 ? .99 : .9));
+  assert.deepEqual(B.rankSpreads([rash, careful], tasks), [[2, 2], [1, 1]]);
+  assert.equal(B.rankGaps([rash, careful], tasks)[0].get(1).call, 'ahead');
+});
+
+test('position is the order by index, and an equal index shares a position', () => {
+  const ms = [{questions: 10, index: .9}, {questions: 10, index: .8}, {questions: 10, index: .9}, {questions: 0, index: null}];
   assert.deepEqual(ms.map(m => B.positionOf(m, ms)), [1, 3, 1, null]);
+});
+
+test('the published board is in index order and its first model has a range from 1st', () => {
+  const first = B.RUNS[0], index = r => B.subsetMetrics(r, B.allCases).index;
+  for (const r of B.RUNS) assert.ok(index(r) > 0 && index(r) <= index(first));
+  assert.ok(index(first) >= B.subsetMetrics(first, B.allCases).accuracy, 'the best model is more often right where it is sure');
+  assert.equal(B.ranks(B.RUNS, B.allCases).get(first.id)[0], 1);
 });

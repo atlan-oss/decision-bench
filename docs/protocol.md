@@ -74,20 +74,26 @@ own label is scored even when it disagrees with its own highest probability; tha
 - **Paired comparisons**: for two full runs, the accuracy difference on shared rows with a bootstrap interval that
   resamples whole tasks (2,000 repetitions, fixed seed).
 
-Order on the leaderboard is by accuracy, and `#` is that order. The site's rank range column is a 95% range of plausible places for each model, after
-Mogstad, Romano, Shaikh and Wilhelm, *Inference for Ranks*. Each pair of models is compared on the rows both were scored on.
+Order on the leaderboard is by the decision index, and `#` is that order. For the index, the model answers only the
+share of rows it is most sure of; the index is its accuracy averaged over every share, from its one surest answer to
+all rows, on a scale of 0 to 100. A wrong answer costs most when the model was sure of it. Only the order of the stated
+probabilities counts, not their size. Answers with the same probability share one accuracy, so a model that gives every
+answer the same probability has an index equal to its accuracy. A row with no valid answer is the least sure.
+
+The site's rank range column is a 95% range of plausible places for each model on that index, after
+Mogstad, Romano, Shaikh and Wilhelm, *Inference for Ranks*. The index of each pair of models is compared on the rows both were scored on.
 Rows are resampled within their task (1,000 draws, fixed seed), with one draw shared by all models, so the pairing is
 kept and the tasks are treated as fixed. The best place is 1 plus the number of models reliably ahead; the worst is the
 number of models minus those reliably behind. A max-t correction makes each range hold over all of that model's
 comparisons at once. Each range is for one model, so two ranges can overlap even when one model is reliably ahead of
 the other. Partial runs are not ranked.
 
-The leaderboard's `vs` column and the Compare page give the verdict for one pair from the same draws: the accuracy gap
+The leaderboard's `vs` column and the Compare page give the verdict for one pair from the same draws: the gap in the index
 on the rows both were scored on, with an interval that uses the larger of the two models' max-t margins. The pair is
 called ahead or behind only when that interval excludes zero, so the verdict reads the same from either model and
 never claims a gap that either model's rank range does not. A pair whose gap does not vary across the draws, such as
 two models that share one row, has no interval and stays too close, as in the ranges. Next to it, the site counts the
-rows only one of the two got right. Compare also shows the paired comparison above, which resamples whole tasks and so
+rows only one of the two got right. Compare also shows the paired accuracy comparison above, which resamples whole tasks and so
 asks whether the gap would hold on new tasks. It is not used for the verdict and can be uncertain where the verdict is not.
 
 ## Retries and resuming

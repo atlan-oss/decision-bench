@@ -45,7 +45,7 @@ function ModelCard({route, keys, i, run, rows}) {
       {keys.length > 2 && <Button variant="ghost" size="icon-sm" data-track="compare_remove" aria-label={`Remove ${B.ident(run).name}`} onClick={() => go(pickHref(route, keys.filter((_, j) => j !== i)))}><XIcon /></Button>}
     </div>
     <div className="mt-5 font-pixel text-5xl leading-none tabular-nums">{pct(m.accuracy)}</div>
-    <div className={cn(LABEL, 'mt-2')}>Accuracy · #{B.positionOf(m, B.RUNS.map(r => B.subsetMetrics(r, B.allCases)))} of {B.RUNS.length}</div>
+    <div className={cn(LABEL, 'mt-2')}>Accuracy · rank #{B.positionOf(m, B.RUNS.map(r => B.subsetMetrics(r, B.allCases)))} of {B.RUNS.length}</div>
     <dl className="mt-5 grid grid-cols-3 gap-3 border-t pt-3">
       {stat('Wrong', num(wrong), `Rows it got wrong, of the ${num(rows.length)} every picked model was scored on`)}
       {stat(keys.length === 2 ? 'Only it right' : 'Alone right', num(alone), 'Rows it got right while every other picked model got wrong')}
@@ -121,7 +121,7 @@ function Verdicts({runs}) {
   return <div className="mt-6">
     <div className="mb-2 flex items-center justify-between gap-3">
       <span className={LABEL}>{pairs.length === 1 ? 'Verdict' : 'Verdict, pair by pair'}</span>
-      <Tip content={`Each pair on the rows both were scored on. A model is ahead only when the gap holds at 95% confidence, adjusted for comparing each model with the other ${num(others)}; otherwise the pair is too close to call.`}><span tabIndex={0} className="cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-4">How is this decided?</span></Tip>
+      <Tip content={`Each pair on the rows both were scored on. A model is ahead only when the gap in the decision index holds at 95% confidence, adjusted for comparing each model with the other ${num(others)}; otherwise the pair is too close to call.`}><span tabIndex={0} className="cursor-help text-xs text-muted-foreground underline decoration-dotted underline-offset-4">How is this decided?</span></Tip>
     </div>
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{pairs.map(([i, j]) => {
       const a = runs[i], b = runs[j], g = gaps.get(`${i}-${j}`), lead = g?.call === 'ahead' ? i : g?.call === 'behind' ? j : null;
@@ -131,7 +131,7 @@ function Verdicts({runs}) {
         <div className="flex min-w-0 items-center gap-2 text-sm font-medium"><Mark slot={i} /><span className="truncate">{B.ident(a).short}</span><span className="text-muted-foreground">vs</span><Mark slot={j} /><span className="truncate">{B.ident(b).short}</span></div>
         {!g ? <p className="mt-3 text-sm text-muted-foreground">Working out the verdict…</p> : <>
           <div className="mt-3 font-pixel text-2xl leading-tight uppercase" style={lead == null ? undefined : {color: SLOTS[lead][0]}}>{lead == null ? 'Too close to call' : `${B.ident(runs[lead]).short} ahead`}</div>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Only {B.ident(a).short} right on {plural(g.wins, 'row')}, only {B.ident(b).short} on {num(g.losses)}, of {num(g.rows)}. Gap {pp(g.gap)} pp{g.lo == null ? '; too few rows for an interval' : `, 95% interval ${pp(g.lo)} to ${pp(g.hi)}`}.{ci && ` On new tasks: ${pp(ci[0])} to ${pp(ci[1])}.`}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Only {B.ident(a).short} right on {plural(g.wins, 'row')}, only {B.ident(b).short} on {num(g.losses)}, of {num(g.rows)}. Index gap {pp(g.gap, 2)}{g.lo == null ? '; too few rows for an interval' : `, 95% interval ${pp(g.lo, 2)} to ${pp(g.hi, 2)}`}.{ci && ` Accuracy gap on new tasks: ${pp(ci[0])} to ${pp(ci[1])} pp.`}</p>
         </>}
       </div>; })}</div>
   </div>;
