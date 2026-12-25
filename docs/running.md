@@ -611,8 +611,9 @@ The adapter sends the shared System One payload, with the row's image as a data 
 `request.revision`; any other answer is a `model_mismatch` error, so a run never scores another model or revision
 under this id. `--api-model` is refused, because the API answers retired model names and aliases with its own model.
 Keep `--jobs` and `--rpm` inside your key's limits, which `/api/info` lists under `rate_limits.per_key` and which the
-operator changes with its capacity. On 24 December 2026, after the published runs, a free key had 2 requests in flight
-and 20 a minute, so the full run above takes about an hour.
+operator changes with its capacity. The command above is sized for a free key with 2 requests in flight and 20 a
+minute, the limits `/api/info` listed on 24 December 2026; check them before a run and raise `--jobs` and `--rpm` to
+match.
 
 The service logs requests and may use them to improve its models (section 5 of its terms of use). When your runs
 end, `POST /api/keys/self/forget` with the key revokes it, deletes what was stored for it within 30 days and keeps it

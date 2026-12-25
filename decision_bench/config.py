@@ -87,6 +87,8 @@ def _check_model(m):
         raise ConfigError(f"{where}: state_as_text must be true or false")
     if "region" in request and (not isinstance(request["region"], str) or not request["region"].strip()):
         raise ConfigError(f"{where}: region must be a non-empty string")
+    if m["provider"] == "vllm-sr" and "revision" not in request:
+        raise ConfigError(f"{where}: revision is required for provider vllm-sr")
     if "revision" in request and (not isinstance(request["revision"], str)
                                   or not re.fullmatch(r"[0-9a-f]{40}", request["revision"])):
         raise ConfigError(f"{where}: revision must be a full 40-character Hub commit id")

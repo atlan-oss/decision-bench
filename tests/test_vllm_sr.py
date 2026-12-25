@@ -143,11 +143,14 @@ class VllmSrAdapter(unittest.TestCase):
                     self.assertFalse(cm.exception.retryable)
                     self.assertEqual(cm.exception.metadata["usage"]["input_tokens"], 851)
 
-    def test_without_a_pinned_revision_only_the_model_is_checked(self):
-        with fixtures.repo(ENV), patch.object(adapters.urllib.request, "build_opener") as transport:
+    def test_a_failed_check_keeps_the_server_time_and_the_images_sent(self):
+        with fixtures.repo(ENV), patch.object(adapters, "image_assets", return_value=[("image/png", b"\x89PNGdata")]), \
+                patch.object(adapters.urllib.request, "build_opener") as transport:
             answering(transport, reply(meta=meta(revision="0" * 40)))
-            actual = adapters.call(model(request={}), fixtures.ROWS[0], 10)
-        self.assertEqual(actual["response"]["meta"]["revision"], "0" * 40)
+            with self.assertRaises(CallError) as cm:
+                adapters.call(model(), fixtures.ROWS[0], 10)
+        self.assertEqual(cm.exception.metadata["provider_duration_ms"], 119.75)
+        self.assertEqual(cm.exception.metadata["images_sent"], 1)
 
     def test_missing_or_invalid_server_time_is_null(self):
         with fixtures.repo(ENV), patch.object(adapters.urllib.request, "build_opener") as transport:
@@ -193,6 +196,8 @@ class VllmSrAdapter(unittest.TestCase):
                 config._check_model(model(request={"revision": bad}))
         with self.assertRaisesRegex(config.ConfigError, "not used by provider vllm-sr"):
             config._check_model(model(request={"region": "eu"}))
+        with self.assertRaisesRegex(config.ConfigError, "revision is required"):
+            config._check_model(model(request={}))
 
     def test_committed_entry_pins_the_served_revision_and_has_a_logo(self):
         entry = config.get_model("mobius-1")

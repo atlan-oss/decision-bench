@@ -27,12 +27,13 @@ def completion(model, case, timeout, api_model=None):
                        extra={"options": {"return_meta": True}})
     raw = result["raw"]
     meta = raw.get("meta") if isinstance(raw.get("meta"), dict) else {}
-    revision = model.get("request", {}).get("revision")
-    if (raw.get("model") != model["model"] or meta.get("model_id") != model["model"]
-            or (revision is not None and meta.get("revision") != revision)):
-        raise CallError("The System One API did not confirm the configured model and revision", raw=raw,
-                        status="model_mismatch",
-                        metadata={"usage": result["usage"], "resolved_model": raw.get("model")})
     queue, compute = number(meta.get("queue_ms")), number(meta.get("compute_ms"))
     result["provider_duration_ms"] = queue + compute if queue is not None and compute is not None else None
+    if (raw.get("model") != model["model"] or meta.get("model_id") != model["model"]
+            or meta.get("revision") != model["request"]["revision"]):
+        raise CallError("The System One API did not confirm the configured model and revision", raw=raw,
+                        status="model_mismatch",
+                        metadata={"usage": result["usage"], "resolved_model": raw.get("model"),
+                                  "provider_duration_ms": result["provider_duration_ms"],
+                                  "images_sent": result["images_sent"]})
     return result
