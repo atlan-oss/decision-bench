@@ -26,7 +26,7 @@ WORKERS_AI_URL = "https://api.cloudflare.com/client/v4/accounts/{account}/ai/run
 # Credentials the harness itself uses are never passed to a CLI child process.
 HARNESS_SECRETS = ["BIELIK_ONE_API_KEY", "BIELIK_ONE_BASE_URL", "DECISIONMODELS_API_KEY", "DECISIONMODELS_BASE_URL", "DECISION_BENCH_API_KEY", "DECISION_BENCH_BASE_URL", "OPENROUTER_API_KEY", "TYPESAFE_API_KEY", "DJEV_API_KEY", "SAGE_API_KEY", "TOGETHER_API_KEY",
                    "LAYA_API_KEY", "LAYA_BASE_URL", "KEV_API_KEY", "KEV_BASE_URL", "SIEVE_API_KEY", "SIEVE_BASE_URL", "PRISM_API_KEY", "PRISM_BASE_URL", "QUYET_API_KEY", "QUYET_BASE_URL", "SARVAM_API_KEY", "NACE_API_KEY", "DREX_BASE_URL",
-                   "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID",
+                   "CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID", "VLLM_SR_API_KEY",
                    "ANTHROPIC_MODEL", "CLAUDE_CODE_SUBAGENT_MODEL", "CLAUDECODE"]
 
 
@@ -76,6 +76,9 @@ def call(model, case, timeout, api_model=None):
         return laya(model, case, timeout, api_model)
     if provider == "workers-ai":
         return workers_ai(model, case, timeout, api_model)
+    if provider == "vllm-sr":
+        from .vllm_sr import completion
+        return completion(model, case, timeout, api_model)
     if provider in ("claude-cli", "codex-cli"):
         return cli(model, case, timeout, api_model)
     raise ValueError(f"Unknown provider {provider}")
