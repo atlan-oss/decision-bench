@@ -96,6 +96,8 @@ def _check_model(m):
         raise ConfigError(f"{where}: vision must be true or false")
     if "version" in m and (not isinstance(m["version"], str) or not m["version"].strip()):
         raise ConfigError(f"{where}: version must be a non-empty string")
+    if "variant_of" in m and not isinstance(m["variant_of"], str):
+        raise ConfigError(f"{where}: variant_of must be a model id")
     pricing = m.get("pricing")
     if pricing is not None:
         if set(pricing) - PRICING_KEYS:
@@ -127,7 +129,8 @@ def load_models():
     for m in models:
         if "variant_of" not in m:
             continue
-        where, main = f"config/models.json model {m['id']!r}", by_id.get(m["variant_of"])
+        where = f"config/models.json model {m['id']!r}"
+        main = by_id.get(m["variant_of"])
         if main is None or "variant_of" in main:
             raise ConfigError(f"{where}: variant_of must be the id of a main entry")
         if main["vendor"] != m["vendor"]:

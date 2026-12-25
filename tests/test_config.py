@@ -35,6 +35,7 @@ class Config(unittest.TestCase):
         other = dict(main, id="fake-fp8", version="FP8", variant_of=main["id"])
         unnamed = {k: v for k, v in main.items() if k != "version"}
         bad = [[main, dict(other, variant_of="missing")], [main, dict(other, variant_of="fake-fp8")],
+               [main, dict(other, variant_of=[main["id"]])],
                [main, other, dict(other, id="fake-int4", variant_of="fake-fp8")],
                [main, dict(other, version=" ")], [unnamed, other], [main, dict(other, vendor="Someone else")]]
         with fixtures.repo() as root:

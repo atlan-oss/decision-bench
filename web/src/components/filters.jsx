@@ -2,7 +2,7 @@ import {track} from '@/lib/analytics';
 /* Filter controls bound to the URL: use case, input modality, which models are shown, search. */
 import {startTransition, useEffect, useRef, useState} from 'react';
 import {CheckIcon, ChevronDownIcon, MinusIcon, SearchIcon} from 'lucide-react';
-import {categoryOrder, catInfo, RUNS, keyOf, allCases, fullName, LISTED} from '@/lib/bench';
+import {categoryOrder, catInfo, keyOf, allCases, fullName, LISTED, pickRuns} from '@/lib/bench';
 import {usePhone, haptic} from '@/lib/device';
 import {plural} from '@/lib/format';
 import {withQ, go, replace} from '@/lib/route';
@@ -53,7 +53,7 @@ export function ModalityTabs({route}) {
   );
 }
 
-export const selectedRuns = route => { const sel = route.q.get('models'); if (!sel) return LISTED; const set = new Set(sel.split(',')); return RUNS.filter(r => set.has(keyOf(r))); };
+export const selectedRuns = route => pickRuns(route.q.get('models'));
 
 /* Which models the leaderboard shows: one "All models" row that selects or clears everything (and shows a dash
    for a partial selection), then one checkbox per model. The ticks update at once; the page follows in a transition. */

@@ -50,16 +50,13 @@ function collectRuns() {
   RUNS = all.filter(r => r.coverage?.full !== false);
   PARTIAL = all.filter(r => r.coverage?.full === false);
 }
-/* Versions are one model on another host or in another number format (variant_of in config/models.json). LISTED, which
-   the lists and ranks use, has only the main one, so a model with many versions takes one place. A version whose main
-   entry has no full run stays listed. */
 const mainOf = k => MODELS[k]?.variant_of || k;
-const listed = () => { const ran = new Set(RUNS.map(keyOf)); return RUNS.filter(r => { const k = keyOf(r), main = mainOf(k); return main === k || !ran.has(main); }); };
 /* Every run of the model that k is a version of, the main one first; empty when there is only one. */
 export function versionsOf(k) {
   const main = mainOf(k), runs = [...RUNS, ...PARTIAL].filter(r => mainOf(keyOf(r)) === main);
   return runs.length > 1 ? runs.sort((a, b) => (keyOf(b) === main) - (keyOf(a) === main)) : [];
 }
+export const versionsLabel = k => { const n = versionsOf(k).length; return n ? `${n} versions` : ''; };
 export const hasResults = () => RUNS.length > 0;
 export const rawResult = (runId, caseId) => recordMap.get(`${runId}:${caseId}`);
 export const exclusionReason = (runId, caseId) => imageInputExclusion(caseMap.get(caseId), rawResult(runId, caseId));
@@ -278,13 +275,21 @@ function seedRankViews(views) {
 }
 /* Every other run's gap to the reference run, keyed by run id; empty when the reference has no scored rows here. */
 export const versus = (runs, cases, refId) => rankView(runs, cases).gaps.get(refId) || new Map();
-/* Run a against run b, the same as versus(runs, cases, b).get(a), drawing only the pairs that involve a or b. */
-export function pairGap(runs, cases, a, b) {
-  const scored = evaluated(runs, cases), ia = scored.findIndex(r => r.id === a), ib = scored.findIndex(r => r.id === b);
+/* Run a against run b with the leaderboard's margins, drawing only the pairs that involve a or b. */
+export function pairGap(a, b, cases) {
+  const scored = evaluated([...new Set([...LISTED, a, b])], cases), ia = scored.indexOf(a), ib = scored.indexOf(b);
   if (ia < 0 || ib < 0) return null;
   return rankStats(scored.map(r => cases.map(c => scoreOn(r, c))), cases.map(c => c.task), new Set([ia, ib])).gaps[ib].get(ia) || null;
 }
 export const positionOf = (m, ms) => m.questions ? 1 + ms.filter(o => o.accuracy > m.accuracy).length : null;
+/* A listed run's place on all rows; null for a version, which the leaderboard does not rank. */
+export const placeOf = r => LISTED.includes(r) ? positionOf(subsetMetrics(r, allCases), LISTED.map(o => subsetMetrics(o, allCases))) : null;
+/* The listed runs that ?models= picks, all of them without it; a version picks the row of its model. */
+export function pickRuns(param) {
+  if (!param) return LISTED;
+  const picked = new Set(param.split(',').map(mainOf));
+  return LISTED.filter(r => picked.has(mainOf(keyOf(r))));
+}
 const ordinal = n => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'}`;
 export const rankText = s => !s ? '—' : s[0] === s[1] ? ordinal(s[0]) : `${ordinal(s[0])}–${ordinal(s[1])}`;
 export function bestOn(t) { const rows = taskRows(t); return LISTED.map(r => [r, subsetMetrics(r, rows)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy)[0] || null; }
@@ -364,7 +369,9 @@ export function init(json, datasetsDoc) {
   const acc = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).accuracy]));
   ORDER.sort((a, b) => (acc.get(b) ?? -1) - (acc.get(a) ?? -1));
   RUNS.sort(byOrder);
-  LISTED = listed();
+  /* LISTED is what the lists and ranks use: one run per model, its main entry (variant_of in config/models.json). */
+  const ran = new Set(RUNS.map(keyOf));
+  LISTED = RUNS.filter(r => !ran.has(ident(r).variant_of));
   /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
   if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }

@@ -146,7 +146,7 @@ Each entry:
               "reasoning_effort": "low", "temperature": null, "json_wrapper_policy": "allow_single_code_fence"},
   "pricing": {"input_per_mtok": 1.5, "cached_input_per_mtok": 0.15, "output_per_mtok": 9.0,
               "source_url": "https://...", "as_of": "2026-09"}, // optional, for cost estimates
-  "version": "Vendor API", "variant_of": "main-model-id" // optional, for one model with several results; see below
+  "version": "FP8, Modal", "variant_of": "main-model-id" // optional, for one model with several results; see below
 }
 ```
 

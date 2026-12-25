@@ -344,7 +344,7 @@ function LeaderList({runs, cases}) {
       {sorted.map(([r, m], i) => { const k = B.keyOf(r), id = B.ident(r), ci = m.wilson;
         return <Item key={r.id} data-flip={r.id} href={modelHref(k)} chevron={false}
           lead={<><span className="w-5 text-center text-[13px] text-muted-foreground tabular-nums">{key === 'accuracy' ? B.positionOf(m, all) : i + 1}</span><Logo k={k} size={30} className="ml-2 rounded-lg" /></>}
-          title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{B.versionsOf(k).length > 1 && <>{B.versionsOf(k).length} versions · </>}{key === 'accuracy' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
+          title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{B.versionsLabel(k) && <>{B.versionsLabel(k)} · </>}{key === 'accuracy' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
           trail={<span className="flex flex-col items-end gap-1.5">
             <span className="text-[15px] font-semibold tabular-nums">{show(m)}</span>
             {key === 'accuracy' && ci && <span className="relative block h-1.5 w-14" aria-hidden="true"><i className="absolute inset-x-0 top-[2.5px] h-px bg-border" /><i className="absolute top-0.5 h-0.5 rounded-full bg-foreground/25" style={{left: cx(ci[0]), width: `calc(${cx(ci[1])} - ${cx(ci[0])})`}} /><b className="absolute top-0 h-1.5 w-[3px] -translate-x-1/2 rounded-[1px]" style={{left: cx(m.accuracy), background: B.runColor(r)}} /></span>}
