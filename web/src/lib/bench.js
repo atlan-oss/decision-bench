@@ -108,15 +108,6 @@ export const datasetsOfTask = t => [...new Set(taskRows(t).map(dsOf).filter(Bool
 export function wilson(k, n, z = 1.96) { if (!n) return null; const p = k / n, d = 1 + z * z / n, c = (p + z * z / (2 * n)) / d, h = z * Math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d; return [Math.max(0, c - h), Math.min(1, c + h)]; }
 function quantile(vals, q) { const a = vals.filter(v => v != null).sort((x, y) => x - y); if (!a.length) return null; const i = (a.length - 1) * q, lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); }
 export const meanOf = a => { const b = a.filter(v => v != null); return b.length ? b.reduce((x, y) => x + y, 0) / b.length : null; };
-/* The Decision Score of one answer, 0 to 1: a right answer scores .5 to 1 and a wrong one 0 to .5, and the probability
-   the model gave its answer moves it inside that half, so a confident mistake costs most. Over a set of answers it is
-   (1 + accuracy - Brier score of the chosen answer) / 2. An answer with no probability counts as fully confident. */
-export function decisionScore(s) {
-  const right = s.correct ? 1 : 0, p = s.confidence ?? 1;
-  return (1 + right - (p - right) ** 2) / 2;
-}
-/* cost × latency: lower is cheaper and faster. The product needs no units and no weights. */
-export const efficiency = m => m.costPer1k == null || m.latency.p50 == null ? null : m.costPer1k * m.latency.p50;
 export function subsetMetrics(run, cases) {
   const key = `${run.id}|${cases.length}|${cases[0]?.id}|${cases.at(-1)?.id}`;
   if (metricCache.has(key)) return metricCache.get(key);
@@ -126,15 +117,8 @@ export function subsetMetrics(run, cases) {
   const bins = []; for (let i = 0; i < 10; i++) bins.push({lo: i / 10, hi: (i + 1) / 10, count: 0, conf: 0, acc: 0});
   for (const s of scores) { if (s.confidence == null) continue; const b = bins[Math.min(9, Math.floor(s.confidence * 10))]; b.count++; b.conf += s.confidence; b.acc += s.correct ? 1 : 0; }
   const withConf = scores.filter(s => s.confidence != null).length;
-  const byCategory = new Map();
-  for (const c of cases) for (const s of result(run.id, c.id)?.scores || []) {
-    if (!byCategory.has(catKey(c))) byCategory.set(catKey(c), []);
-    byCategory.get(catKey(c)).push(decisionScore(s));
-  }
-  const index = meanOf([...byCategory.values()].map(meanOf));
   const ece = withConf ? bins.reduce((e, b) => b.count ? e + b.count / withConf * Math.abs(b.acc / b.count - b.conf / b.count) : e, 0) : null;
   const m = {excluded: cases.filter(c => exclusionReason(run.id, c.id)).length, cases: recs.length, questions: n, correct, accuracy: n ? correct / n : null, wilson: wilson(correct, n),
-    index: index == null ? null : index * 100,
     errors: recs.filter(r => r.status !== 'ok').length, highConfErrors: scores.filter(s => !s.correct && (s.confidence || 0) >= .9).length,
     latency: {p50: quantile(recs.map(r => r.duration_ms), .5), p95: quantile(recs.map(r => r.duration_ms), .95)},
     costPer1k: known.length ? known.reduce((x, y) => x + y, 0) / known.length * 1000 : null, costCoverage: recs.length ? known.length / recs.length : null,
@@ -151,13 +135,12 @@ export const macroF1 = (run, tasks) => meanOf(tasks.map(t => {
 /* Fit verdict: the plain answer to "can I use this model for this task?" */
 export function verdict(m) { if (!m || m.accuracy == null || !m.questions) return {k: 'na', t: m?.excluded ? 'Not evaluated' : 'Not run'}; const [lo] = m.wilson; if (m.accuracy >= .9 && lo >= .85) return {k: 'ok', t: 'Fits'}; if (m.accuracy >= .8) return {k: 'risk', t: 'Risky'}; return {k: 'no', t: 'Not fit'}; }
 const RANK_DRAWS = 1000, RANK_SEED = 1;
-/* 95% rank range per model after Mogstad et al., "Inference for Ranks"; method in docs/protocol.md. models[i][row] is
-   [correct, questions] or null; for the index, [score, weight], which need not be whole numbers. */
+/* 95% rank range per model after Mogstad et al., "Inference for Ranks"; method in docs/protocol.md. models[i][row] is [correct, questions] or null. */
 export const rankSpreads = (models, tasks) => rankStats(models, tasks).spreads;
 export const rankGaps = (models, tasks) => rankStats(models, tasks).gaps;
 /* The rank ranges, and for each model i its gap to every other model j on the rows both were scored on: gaps[i].get(j)
-   is {gap: accuracy of j minus i, lo, hi, rows, wins, losses, call, se}: wins and losses count the rows j did better or
-   worse on than i, call is 'ahead', 'behind' or 'close' for j against i, and se is the gap's standard error. With focus (a set of model indices), only
+   is {gap: accuracy of j minus i, lo, hi, rows, wins, losses, call}: wins and losses count the rows j did better or
+   worse on than i, and call is 'ahead', 'behind' or 'close' for j against i. With focus (a set of model indices), only
    the pairs that involve a focus model are drawn, so only those models' ranges and their gaps to each other are
    complete. The draws do not depend on the pairs, so those numbers equal the full run's. */
 function rankStats(models, tasks, focus = null) {
@@ -170,7 +153,7 @@ function rankStats(models, tasks, focus = null) {
     const key = rows.join();
     if (!sets.has(key)) sets.set(key, {rows: Int32Array.from(rows), sums: new Map()});
     const set = sets.get(key);
-    if (!set.sums.has(i)) set.sums.set(i, {correct: Float64Array.from(rows, r => models[i][r][0]), questions: Float64Array.from(rows, r => models[i][r][1]), correctSum: 0, questionSum: 0});
+    if (!set.sums.has(i)) set.sums.set(i, {correct: Int32Array.from(rows, r => models[i][r][0]), questions: Int32Array.from(rows, r => models[i][r][1]), correctSum: 0, questionSum: 0});
     return set.sums.get(i);
   };
   for (let i = 0; i < modelCount; i++) for (let j = i + 1; j < modelCount; j++) {
@@ -221,7 +204,7 @@ function rankStats(models, tasks, focus = null) {
   const gaps = models.map(() => new Map());
   for (const p of pairs) {
     const c = Math.max(crit[p.i], crit[p.j]), s = side(p, p.i, c), spread = p.se > 0;
-    const g = {gap: nz(-p.d), lo: spread ? nz(-p.d - c * p.se) : null, hi: spread ? nz(-p.d + c * p.se) : null, rows: p.rows, wins: p.jWins, losses: p.iWins, call: s > 0 ? 'behind' : s < 0 ? 'ahead' : 'close', se: spread ? p.se : null};
+    const g = {gap: nz(-p.d), lo: spread ? nz(-p.d - c * p.se) : null, hi: spread ? nz(-p.d + c * p.se) : null, rows: p.rows, wins: p.jWins, losses: p.iWins, call: s > 0 ? 'behind' : s < 0 ? 'ahead' : 'close'};
     gaps[p.i].set(p.j, g);
     gaps[p.j].set(p.i, flipGap(g));
   }
@@ -245,83 +228,37 @@ const scoreOn = (run, c) => {
   const v = result(run.id, c.id);
   return v?.scores.length ? [v.scores.filter(s => s.correct).length, v.scores.length] : null;
 };
-/* A row's Decision Score with the weight that makes the sum over rows the index: each category counts the same. */
-const indexOn = (run, c, weight) => {
-  const v = result(run.id, c.id);
-  return v?.scores.length ? [v.scores.reduce((sum, s) => sum + decisionScore(s), 0) * weight, v.scores.length * weight] : null;
-};
-/* Rank spreads and pairwise gaps for the runs with scored rows in this view, keyed by run id; by accuracy, or by the index. */
-function rankView(runs, cases, by = 'accuracy') {
+/* Rank spreads and pairwise gaps for the runs with scored rows in this view, keyed by run id. */
+function rankView(runs, cases) {
   const scored = evaluated(runs, cases);
-  const key = `${by === 'index' ? 'index|' : ''}${scored.map(r => r.id).join()}|${cases.length}|${cases[0]?.id}|${cases.at(-1)?.id}`;
+  const key = `${scored.map(r => r.id).join()}|${cases.length}|${cases[0]?.id}|${cases.at(-1)?.id}`;
   if (rankCache.has(key)) return rankCache.get(key);
-  const size = new Map();
-  for (const c of cases) size.set(catKey(c), (size.get(catKey(c)) || 0) + 1);
-  const rowOf = by === 'index' ? (r, c) => indexOn(r, c, 1 / size.get(catKey(c))) : scoreOn;
-  const {spreads, gaps} = rankStats(scored.map(r => cases.map(c => rowOf(r, c))), cases.map(c => c.task));
+  const {spreads, gaps} = rankStats(scored.map(r => cases.map(c => scoreOn(r, c))), cases.map(c => c.task));
   const out = {ranks: new Map(scored.map((r, i) => [r.id, spreads[i]])),
     gaps: new Map(scored.map((r, i) => [r.id, new Map([...gaps[i]].map(([j, g]) => [scored[j].id, g]))]))};
   rankCache.set(key, out);
   return out;
 }
 export const ranks = (runs, cases) => rankView(runs, cases).ranks;
-/* Quality tiers: tier 1 is the best model and every model not reliably behind it, and the same rule on the models
-   left makes the next tier. Reliably behind here means the pair's own 95% interval excludes zero. It is not widened
-   for the other pairs as a rank range is: with that margin half the board is one tier. So a model's rank range can
-   still start above its tier. order is best first; gapTo(lead, id) is id's gap to lead. */
-const TIER_Z = 1.96;
-/* One pair at its own 95%: 'behind' when the gap object's model is reliably behind the model it is measured against. */
-export const pairCall = g => g?.se == null ? 'close' : g.gap + TIER_Z * g.se < 0 ? 'behind' : g.gap - TIER_Z * g.se > 0 ? 'ahead' : 'close';
-export const pairInterval = g => g?.se == null ? null : [g.gap - TIER_Z * g.se, g.gap + TIER_Z * g.se];
-function tiersOf(order, gapTo) {
-  const tier = new Map();
-  let left = order;
-  for (let t = 1; left.length; t++) {
-    const [lead, ...others] = left;
-    const behind = id => pairCall(gapTo(lead, id)) === 'behind';
-    for (const id of left) if (id === lead || !behind(id)) tier.set(id, t);
-    left = others.filter(behind);
-  }
-  return tier;
-}
-export function rankTiers(models, tasks) {
-  const gaps = rankGaps(models, tasks);
-  const score = m => { const rows = m.filter(Boolean); return rows.reduce((sum, v) => sum + v[0], 0) / rows.reduce((sum, v) => sum + v[1], 0); };
-  const order = models.map((_, i) => i).sort((a, b) => score(models[b]) - score(models[a]));
-  const tier = tiersOf(order, (lead, i) => gaps[lead].get(i));
-  return models.map((_, i) => tier.get(i));
-}
-/* The leaderboard's order, {tier, place} by run id: tiers on the index first; inside a tier quality does not order
-   the models, so cost × latency does, cheapest and fastest first and unknown cost last. A rank needs the same exam:
-   a model not scored on every row of the view (a text-only model on rows that need the image) has no tier, and
-   follows the ranked models in index order. */
-export function standings(runs, cases) {
-  const metrics = new Map(evaluated(runs, cases).map(r => [r.id, subsetMetrics(r, cases)])), {gaps} = rankView(runs, cases, 'index');
-  const byIndex = [...metrics.keys()].sort((a, b) => metrics.get(b).index - metrics.get(a).index);
-  const complete = byIndex.filter(id => !metrics.get(id).excluded), partial = byIndex.filter(id => metrics.get(id).excluded);
-  const tier = tiersOf(complete, (lead, id) => gaps.get(lead).get(id)), cost = id => efficiency(metrics.get(id)) ?? Infinity;
-  const ranked = complete.slice().sort((a, b) => tier.get(a) - tier.get(b) || cost(a) - cost(b) || 0);
-  return new Map([...ranked, ...partial].map((id, i) => [id, {tier: tier.get(id) ?? null, place: i + 1}]));
-}
 /* The default leaderboard's ranks and gaps are the same for every visitor, so the build draws them once
    (scripts/build-ranks.mjs) and viewer.json carries them as rank_views. A view is its cache key, its run ids, each
-   run's [best, worst] and, for each pair i < j, [i, j, gap, lo, hi, rows, wins, losses, call, se] as gaps[i].get(j) holds
+   run's [best, worst] and, for each pair i < j, [i, j, gap, lo, hi, rows, wins, losses, call] as gaps[i].get(j) holds
    it; gaps[j].get(i) is that flipped. Any other view, or a viewer.json without them, is drawn in the browser. */
 const CALL_CODES = ['ahead', 'behind', 'close'];
 export function defaultRankViews() {
   const cases = rowsInOrder();
-  for (const by of ['accuracy', 'index']) rankView(evaluated(RUNS, cases), cases, by);
+  rankView(evaluated(RUNS, cases), cases);
   return [...rankCache].map(([key, {ranks, gaps}]) => {
     const ids = [...ranks.keys()], at = new Map(ids.map((id, i) => [id, i])), pairs = [];
-    ids.forEach((a, i) => { for (const [b, g] of gaps.get(a)) if (at.get(b) > i) pairs.push([i, at.get(b), g.gap, g.lo, g.hi, g.rows, g.wins, g.losses, CALL_CODES.indexOf(g.call), g.se]); });
+    ids.forEach((a, i) => { for (const [b, g] of gaps.get(a)) if (at.get(b) > i) pairs.push([i, at.get(b), g.gap, g.lo, g.hi, g.rows, g.wins, g.losses, CALL_CODES.indexOf(g.call)]); });
     return {key, runs: ids, spreads: [...ranks.values()], pairs};
   });
 }
 function seedRankViews(views) {
   for (const {key, runs, spreads, pairs} of views || []) {
     const gaps = runs.map(() => new Map());
-    for (const [i, j, gap, lo, hi, rows, wins, losses, call, se] of pairs) {
-      const g = {gap, lo, hi, rows, wins, losses, call: CALL_CODES[call], se};
+    for (const [i, j, gap, lo, hi, rows, wins, losses, call] of pairs) {
+      const g = {gap, lo, hi, rows, wins, losses, call: CALL_CODES[call]};
       gaps[i].set(j, g);
       gaps[j].set(i, flipGap(g));
     }
@@ -330,7 +267,7 @@ function seedRankViews(views) {
   }
 }
 /* Every other run's gap to the reference run, keyed by run id; empty when the reference has no scored rows here. */
-export const versus = (runs, cases, refId, by) => rankView(runs, cases, by).gaps.get(refId) || new Map();
+export const versus = (runs, cases, refId) => rankView(runs, cases).gaps.get(refId) || new Map();
 /* Run a against run b, the same as versus(runs, cases, b).get(a), drawing only the pairs that involve a or b. */
 export function pairGap(runs, cases, a, b) {
   const scored = evaluated(runs, cases), ia = scored.findIndex(r => r.id === a), ib = scored.findIndex(r => r.id === b);

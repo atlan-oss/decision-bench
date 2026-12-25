@@ -32,7 +32,8 @@ REQUEST_KEYS = {
     "codex-cli": {"reasoning_effort"},
 }
 MODEL_KEYS = {"id", "label", "short_label", "vendor", "provider", "model", "color", "request", "pricing", "notes",
-              "vision"}
+              "vision", "vendor_run"}
+VENDOR_RUNS = ("reproduced-from-weights", "reproduced-at-endpoint")
 PRICING_KEYS = {"input_per_mtok", "image_input_per_mtok", "cached_input_per_mtok", "output_per_mtok", "source_url", "as_of", "note"}
 
 
@@ -88,6 +89,8 @@ def _check_model(m):
         raise ConfigError(f"{where}: region must be a non-empty string")
     if "vision" in m and not isinstance(m["vision"], bool):
         raise ConfigError(f"{where}: vision must be true or false")
+    if "vendor_run" in m and m["vendor_run"] not in VENDOR_RUNS:
+        raise ConfigError(f"{where}: vendor_run must be one of {', '.join(VENDOR_RUNS)}")
     pricing = m.get("pricing")
     if pricing is not None:
         if set(pricing) - PRICING_KEYS:

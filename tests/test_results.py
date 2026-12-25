@@ -19,6 +19,19 @@ def run_args(**kw):
     return argparse.Namespace(**base)
 
 
+class VendorRuns(unittest.TestCase):
+    def test_the_site_data_says_which_results_are_vendor_runs(self):
+        with fixtures.repo() as root:
+            models = json.loads((root / "config/models.json").read_text())
+            first = models["models"][0]["id"]
+            models["models"][0]["vendor_run"] = "reproduced-from-weights"
+            (root / "config/models.json").write_text(json.dumps(models))
+            report.build()
+            by_id = {m["id"]: m["vendor_run"] for m in json.loads((root / "site/data.json").read_text())["models"]}
+            self.assertEqual(by_id.pop(first), "reproduced-from-weights")
+            self.assertEqual(set(by_id.values()), {None})
+
+
 class EmptyResults(unittest.TestCase):
     def test_report_works_with_no_results(self):
         with fixtures.repo() as root:

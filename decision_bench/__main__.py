@@ -58,6 +58,30 @@ def cmd_leaderboard(args):
     return 0
 
 
+def cmd_compare(args):
+    from . import corpus, verdict
+    from .results import load_published
+    published = {meta["model"]["id"]: (predictions, scores)
+                 for meta, predictions, scores in load_published(corpus.load_manifest()["suite"])}
+    wanted = [m for m in (args.candidates or "").split(",") if m] or sorted(published.keys() - {args.incumbent})
+    missing = [m for m in [args.incumbent, *wanted] if m not in published]
+    if missing:
+        raise ValueError(f"no published results for {', '.join(missing)}")
+    by_row = {m: {p["row_id"]: p for p in published[m][0]} for m in [args.incumbent, *wanted]}
+    rows = [(m, verdict.compare(by_row[args.incumbent], by_row[m], args.margin), published[m][1] or {}) for m in wanted]
+    cost = lambda scores: (scores.get("cost") or {}).get("per_1000_rows_usd")
+    rows.sort(key=lambda r: (verdict.ORDER.index(r[1]["verdict"]), cost(r[2]) is None, cost(r[2]) or 0))
+    print(f"Candidates against {args.incumbent} (in use). Gap: errors per 100 decisions, candidate minus incumbent, "
+          f"with its one-sided 95% bounds. Margin: {args.margin:g} points. Labels: rows where the two answers differ.")
+    print(f"{'model':<28} {'verdict':<12} {'gap':>6} {'low':>6} {'high':>6} {'labels':>6} {'$/1k':>8} {'p50 ms':>7}  note")
+    for model, v, scores in rows:
+        price, p50 = cost(scores), (scores.get("latency_ms") or {}).get("p50")
+        note = f"about {v['rows_to_decide']} rows can decide it" if v["rows_to_decide"] else ""
+        print(f"{model:<28} {v['verdict']:<12} {v['gap']:>+6.2f} {v['low']:>+6.2f} {v['high']:>+6.2f} {v['differ']:>6} "
+              f"{'n/a' if price is None else format(price, '.3f'):>8} {'n/a' if p50 is None else format(p50, '.0f'):>7}  {note}")
+    return 0
+
+
 def cmd_report(args):
     from .report import build
     build(include_runs=args.include_runs)
@@ -100,6 +124,11 @@ def parser():
     pub.add_argument("--force", action="store_true", help="Publish an incomplete or partial run anyway")
     pub.set_defaults(fn=cmd_publish)
     sub.add_parser("leaderboard", help="Rebuild results/<suite>/leaderboard.*").set_defaults(fn=cmd_leaderboard)
+    c = sub.add_parser("compare", help="Verdict for each candidate against the model in use, from published results")
+    c.add_argument("--incumbent", required=True, help="Model id of the model in use")
+    c.add_argument("--candidates", help="Comma-separated model ids (default: every other published model)")
+    c.add_argument("--margin", type=float, default=3.0, help="Loss in points that is acceptable (default 3)")
+    c.set_defaults(fn=cmd_compare)
     rep = sub.add_parser("report", help="Build site/ data from results/")
     rep.add_argument("--include-runs", action="store_true", help="Also show local runs/ (preview in-progress runs)")
     rep.set_defaults(fn=cmd_report)
