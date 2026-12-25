@@ -41,7 +41,6 @@ precedence over `.env`.
 | `QUYET_BASE_URL` | `quyet` | Your System One endpoint from `scripts/serve_quyet.py`. HTTPS is required except for local hosts. |
 | `QUYET_API_KEY` | `quyet` | Bearer key; required for non-local endpoints. |
 | `VLLM_SR_API_KEY` | `vllm-sr` | A free key for vLLM Semantic Router's hosted System One API, which serves MOBIUS-1. |
-| `VLLM_SR_BASE_URL` | `vllm-sr` | Optional HTTPS base (path empty or `/v1`) of another endpoint of the same API, such as one a verification key is for; default the public API. |
 
 Examples of `DECISION_BENCH_BASE_URL`: `https://api.openai.com/v1`, `https://openrouter.ai/api/v1`,
 `http://localhost:4000/v1` (a local LiteLLM proxy), `http://localhost:8000/v1` (vLLM).

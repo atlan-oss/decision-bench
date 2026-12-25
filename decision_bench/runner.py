@@ -61,7 +61,7 @@ def write_json(path, value):
 
 
 FIXED_ENDPOINTS = {"typesafe": adapters.TYPESAFE_URL, "djev": adapters.DJEV_URL, "sarvam": adapters.SARVAM_URL, "sage": sage.URL, "tev1": tev1.URL,
-                   "openrouter-decisions": openrouter_decisions.URL}
+                   "openrouter-decisions": openrouter_decisions.URL, "vllm-sr": vllm_sr.URL}
 
 
 def endpoint_url(model):
@@ -92,8 +92,6 @@ def endpoint_url(model):
         return adapters.laya_endpoint()
     if provider == "workers-ai":
         return adapters.workers_ai_endpoint()
-    if provider == "vllm-sr":
-        return vllm_sr.endpoint()
     return FIXED_ENDPOINTS.get(provider)
 
 
@@ -183,7 +181,6 @@ def preflight(model):
         adapters.workers_ai_endpoint()
         adapters.workers_ai_key()
     elif provider == "vllm-sr":
-        vllm_sr.endpoint()
         vllm_sr.api_key()
     elif provider in ("claude-cli", "codex-cli"):
         adapters.executable("claude" if provider == "claude-cli" else "codex")
