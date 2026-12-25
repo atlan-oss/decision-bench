@@ -182,6 +182,28 @@
       "completed_at": "2026-11-21T13:58:42.482426+00:00"
     },
     {
+      "model_id": "drex-max-v2.5",
+      "label": "Drex Max v2.5",
+      "vendor": "Nace",
+      "provider": "drex",
+      "api_model": "drex-max-v2.5",
+      "accuracy": 0.9430438842203548,
+      "wilson95": [
+        0.9275147767700637,
+        0.9554060182568501
+      ],
+      "correct": 1010,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": 0.033834395,
+      "cost_coverage": 1.0,
+      "cost_per_1000_rows_usd": 0.031591405228758175,
+      "latency_p50_ms": 540.0315411388874,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-24T19:33:57.413922+00:00"
+    },
+    {
       "model_id": "heygen-decision-1",
       "label": "HeyGen Decision",
       "vendor": "HeyGen",
