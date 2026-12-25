@@ -1168,6 +1168,20 @@
         "note": "EU tier list rates: $0.041/1M input tokens for text requests (/v1/systemone) and $0.285/1M input tokens for image requests (/v1/multimodal); output tokens are free."
       },
       "notes": "Closed hosted Decision Models configuration (Hosting in EU). The benchmark evaluates native choice probabilities for text and images with automatic model fallback disabled. Verification API access is available by invitation on request via info@decisionmodels.io."
+    },
+    {
+      "id": "mobius-1",
+      "label": "MOBIUS-1 (30B)",
+      "short_label": "MOBIUS-1",
+      "vendor": "vLLM Semantic Router",
+      "provider": "vllm-sr",
+      "model": "vllm-sr/mobius-1",
+      "color": "#30a2ff",
+      "vision": true,
+      "request": {
+        "revision": "e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729"
+      },
+      "notes": "MOBIUS-1 (30B), open weights under Apache-2.0 at huggingface.co/vllm-sr/mobius-1, called through vLLM Semantic Router's free hosted System One API (a key from its public, account-free key flow). The API serves Hub revision e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729 in BF16 with an FP32 readout, and the adapter checks the returned model and that revision on every answer. Text and image evidence (images sent as data URIs); native choice probabilities from one read of the state. Answers can move slightly with the requests batched with them (the API reports its numerics as approximate). The API is free for research and evaluation and lists no price, so cost is unknown, not zero."
     }
   ],
   "logos": {
@@ -1200,6 +1214,7 @@
     "TypeSafe": "typesafe.ai",
     "Upstage": "upstage.ai",
     "Z.AI": "z.ai",
-    "Decision Models": "decisionmodels.io"
+    "Decision Models": "decisionmodels.io",
+    "vLLM Semantic Router": "vllm-sr.ai"
   }
 }

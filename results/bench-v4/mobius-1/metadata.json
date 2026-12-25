@@ -1,0 +1,81 @@
+{
+  "schema_version": 1,
+  "suite": "bench-v4",
+  "model": {
+    "id": "mobius-1",
+    "label": "MOBIUS-1 (30B)",
+    "short_label": "MOBIUS-1",
+    "vendor": "vLLM Semantic Router",
+    "provider": "vllm-sr",
+    "color": "#30a2ff",
+    "vision": true,
+    "api_model": "vllm-sr/mobius-1",
+    "resolved_models": [
+      "vllm-sr/mobius-1"
+    ]
+  },
+  "decision_pricing": null,
+  "request": {
+    "revision": "e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729"
+  },
+  "pricing": null,
+  "prompt_version": "choice-v1",
+  "corpus": {
+    "version": "1.0",
+    "sha256": "3599baea0d9c7e4e3d86c8b06af96e6850edca037b334bbc6b4e1a0033021725",
+    "current": true
+  },
+  "harness": {
+    "version": "0.3.0",
+    "git_commit": "337a3293346e25701a54a1115735a6b962bb5bfc",
+    "git_dirty": false,
+    "git_commits": [
+      "337a3293346e25701a54a1115735a6b962bb5bfc"
+    ]
+  },
+  "run": {
+    "run_id": "mobius-1-bench-v4-r4",
+    "status": "completed",
+    "created_at": "2026-12-24T13:48:15.575445+00:00",
+    "completed_at": "2026-12-24T13:49:24.368565+00:00",
+    "published_at": "2026-12-24T13:51:08.824404+00:00",
+    "executions": 1,
+    "jobs": 4,
+    "timeout_seconds": 180,
+    "max_attempts": 2,
+    "endpoint_id": "endpoint-2613c336c130",
+    "platform": {
+      "os": "Linux",
+      "python": "3.12.16"
+    },
+    "network_baseline": {
+      "probes": 5,
+      "dns_ms": 1.6825739876367152,
+      "tcp_connect_ms": 23.303479014430195,
+      "tls_handshake_ms": 31.381025968585163
+    }
+  },
+  "coverage": {
+    "rows_in_corpus": 1071,
+    "rows_selected": 1071,
+    "rows_completed": 1071,
+    "rows_ok": 1071,
+    "rows_error": 0,
+    "full": true
+  },
+  "totals": {
+    "correct": 1019,
+    "accuracy": 0.9514472455648926,
+    "wilson95": [
+      0.936883405976834,
+      0.9627840426965334
+    ],
+    "errors": 0,
+    "cost_usd": null,
+    "cost_coverage": 0.0,
+    "input_tokens": 1154843,
+    "output_tokens": 0,
+    "latency_p50_ms": 207.58915704209358,
+    "server_time_p50_ms_estimate": 127.9185990570113
+  }
+}
