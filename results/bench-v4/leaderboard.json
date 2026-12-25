@@ -424,6 +424,28 @@
       "completed_at": "2026-11-21T13:33:07.682007+00:00"
     },
     {
+      "model_id": "drex-max-v2",
+      "label": "Drex Max v2",
+      "vendor": "Nace",
+      "provider": "drex",
+      "api_model": "drex-max-v2",
+      "accuracy": 0.9393090569561158,
+      "wilson95": [
+        0.9233786792040054,
+        0.9520991586467068
+      ],
+      "correct": 1006,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": 0.031555125,
+      "cost_coverage": 1.0,
+      "cost_per_1000_rows_usd": 0.02946323529411765,
+      "latency_p50_ms": 519.557457882911,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-24T19:43:59.280285+00:00"
+    },
+    {
       "model_id": "jev-1.14",
       "label": "Jev 1.14",
       "vendor": "TypeSafe",
