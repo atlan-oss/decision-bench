@@ -619,3 +619,27 @@ The service logs requests and may use them to improve its models (section 5 of i
 end, `POST /api/keys/self/forget` with the key revokes it, deletes what was stored for it within 30 days and keeps it
 out of any export for model improvement from then on. The API reports its numerics as approximate: an answer can move
 by rounding with the requests batched with it. The API is free and lists no price, so cost is unknown, not zero.
+
+## MOBIUS-1 from its open weights on Modal
+
+`mobius-1-modal`, `mobius-1-fp8-modal` and `mobius-1-int4-modal` run the three open checkpoints of MOBIUS-1, independent
+of the vendor's hosted API. `scripts/serve_mobius.py` serves the one that `MOBIUS_FORMAT` names (`bf16`, `fp8` or `int4`)
+at its pinned Hub revision on one Modal H100, with mandatory bearer auth. It loads the model with the repository's own
+remote code, without the extensions, which bench-v4 does not use, and answers with the model's `decide()`: one forward
+pass, no generated text. Images go in front of the state, as the vendor's runtime places the `images` field.
+
+Set `LAYA_BASE_URL` (the deployed URL plus `/v1`) and `LAYA_API_KEY` (the same key) on the run commands only, as for
+Amos above. Each format is a separate app with its own model id. The commands below are for FP8; for another format,
+change `MOBIUS_FORMAT` and the model id.
+
+```sh
+export MOBIUS_FORMAT=fp8                                          # bf16, fp8 or int4: 57, 32 or 20 GB of weights
+MOBIUS_API_KEY=<key> modal run scripts/serve_mobius.py::download
+MOBIUS_API_KEY=<key> modal deploy scripts/serve_mobius.py
+python3 -m decision_bench run --model mobius-1-fp8-modal --limit 5 --jobs 1
+python3 -m decision_bench run --model mobius-1-fp8-modal --jobs 1
+modal app stop --yes decision-bench-mobius-1-$MOBIUS_FORMAT       # always, also after a failure
+```
+
+The first request after a deploy waits for the weights to load; send one request by hand first. GPU time is an
+infrastructure cost and is not recorded as token pricing.

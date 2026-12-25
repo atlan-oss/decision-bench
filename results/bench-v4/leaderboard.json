@@ -50,6 +50,28 @@
       "completed_at": "2026-11-22T13:25:26.902960+00:00"
     },
     {
+      "model_id": "mobius-1-fp8-modal",
+      "label": "MOBIUS-1 FP8 (open weights on Modal)",
+      "vendor": "vLLM Semantic Router",
+      "provider": "laya",
+      "api_model": "vllm-sr/mobius-1-FP8",
+      "accuracy": 0.9495798319327731,
+      "wilson95": [
+        0.9347933412264833,
+        0.9611526288587833
+      ],
+      "correct": 1017,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": null,
+      "cost_coverage": 0.0,
+      "cost_per_1000_rows_usd": null,
+      "latency_p50_ms": 1196.2264589965343,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-24T18:54:08.974363+00:00"
+    },
+    {
       "model_id": "amos-1-large",
       "label": "Amos 1 large",
       "vendor": "Amos",
@@ -70,6 +92,28 @@
       "corpus_current": true,
       "full_coverage": true,
       "completed_at": "2026-10-13T17:05:19.522936+00:00"
+    },
+    {
+      "model_id": "mobius-1-int4-modal",
+      "label": "MOBIUS-1 INT4 (open weights on Modal)",
+      "vendor": "vLLM Semantic Router",
+      "provider": "laya",
+      "api_model": "vllm-sr/mobius-1-INT4",
+      "accuracy": 0.9486461251167133,
+      "wilson95": [
+        0.9337501427336912,
+        0.960335088057525
+      ],
+      "correct": 1016,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": null,
+      "cost_coverage": 0.0,
+      "cost_per_1000_rows_usd": null,
+      "latency_p50_ms": 1675.1103326678276,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-24T19:02:37.022149+00:00"
     },
     {
       "model_id": "reax-1.5",

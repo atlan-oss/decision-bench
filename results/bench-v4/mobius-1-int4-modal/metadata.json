@@ -1,0 +1,79 @@
+{
+  "schema_version": 1,
+  "suite": "bench-v4",
+  "model": {
+    "id": "mobius-1-int4-modal",
+    "label": "MOBIUS-1 INT4 (open weights on Modal)",
+    "short_label": "MOBIUS-1 INT4 (Modal)",
+    "vendor": "vLLM Semantic Router",
+    "provider": "laya",
+    "color": "#155a96",
+    "vision": true,
+    "api_model": "vllm-sr/mobius-1-INT4",
+    "resolved_models": [
+      "vllm-sr/mobius-1-INT4"
+    ]
+  },
+  "decision_pricing": null,
+  "request": {},
+  "pricing": null,
+  "prompt_version": "choice-v1",
+  "corpus": {
+    "version": "1.0",
+    "sha256": "3599baea0d9c7e4e3d86c8b06af96e6850edca037b334bbc6b4e1a0033021725",
+    "current": true
+  },
+  "harness": {
+    "version": "0.3.0",
+    "git_commit": "bd7e6f92900aec1483d07a2e86f181fac4067f13",
+    "git_dirty": false,
+    "git_commits": [
+      "bd7e6f92900aec1483d07a2e86f181fac4067f13"
+    ]
+  },
+  "run": {
+    "run_id": "mobius-1-int4-modal-r1",
+    "status": "completed",
+    "created_at": "2026-12-24T18:30:32.206789+00:00",
+    "completed_at": "2026-12-24T19:02:37.022149+00:00",
+    "published_at": "2026-12-24T19:12:36.349956+00:00",
+    "executions": 1,
+    "jobs": 1,
+    "timeout_seconds": 180,
+    "max_attempts": 2,
+    "endpoint_id": "endpoint-7e2446b39119",
+    "platform": {
+      "os": "Darwin",
+      "python": "3.13.11"
+    },
+    "network_baseline": {
+      "probes": 5,
+      "dns_ms": 2.9105828143656254,
+      "tcp_connect_ms": 247.9096669703722,
+      "tls_handshake_ms": 267.1101246960461
+    }
+  },
+  "coverage": {
+    "rows_in_corpus": 1071,
+    "rows_selected": 1071,
+    "rows_completed": 1071,
+    "rows_ok": 1071,
+    "rows_error": 0,
+    "full": true
+  },
+  "totals": {
+    "correct": 1016,
+    "accuracy": 0.9486461251167133,
+    "wilson95": [
+      0.9337501427336912,
+      0.960335088057525
+    ],
+    "errors": 0,
+    "cost_usd": null,
+    "cost_coverage": 0.0,
+    "input_tokens": 1154843,
+    "output_tokens": 0,
+    "latency_p50_ms": 1675.1103326678276,
+    "server_time_p50_ms_estimate": 909.2702912166715
+  }
+}
