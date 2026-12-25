@@ -178,7 +178,7 @@ Options: `--jobs` (concurrent requests, default 3), `--timeout` (seconds per req
 Optional `--rpm` and `--global-rpm` pace request starts, including retries. The global cap is shared
 by benchmark processes in this checkout.
 
-To run every configured API model, use `python3 scripts/run_all.py`. It starts three models at a time,
+To run the configured API models, use `python3 scripts/run_all.py`. It starts three models at a time,
 with four concurrent requests per model by default. Request starts are paced to 60 per minute per
 model and 120 per minute across the checkout; tune these with `--parallel`, `--jobs`, `--rpm`, and
 `--global-rpm` for your provider. In a terminal, the live dashboard shows a loader and row progress
@@ -186,6 +186,10 @@ for each model, plus publish/build progress. Detailed row output stays in `runs/
 timestamped session events and progress milestones go to `runs/run-all-*.log`. Use `--plan` to preview,
 `--no-tui` for line-by-line output, or `--limit 5` for a smoke test that does not publish. Rate-limit
 waiting is recorded separately and excluded from model latency.
+
+A default run skips the `laya` and `sieve` models. The models of each provider share one base URL variable, but an
+endpoint serves one model, so the others would fail or get that model's answers. Name the one your endpoint serves
+with `--models`.
 
 The default run id is `<model-id>-<suite>-<hash of the frozen configuration>`, with `-subset` added when not every
 row is selected. So a smoke test and a full run are separate runs, and repeating a command continues the same run.
