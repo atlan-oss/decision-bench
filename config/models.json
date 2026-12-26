@@ -559,6 +559,23 @@
       "notes": "Nace production System One API, native Choice probabilities. Text and image evidence are sent to Drex Max; no model fallback."
     },
     {
+      "id": "drex-max-v2.5",
+      "label": "Drex Max v2.5",
+      "vendor": "Nace",
+      "provider": "drex",
+      "model": "drex-max-v2.5",
+      "color": "#f97316",
+      "pricing": {
+        "input_per_mtok": 0.035,
+        "output_per_mtok": 0,
+        "source_url": "https://console.nace.ai/docs/drex/reference/pricing",
+        "as_of": "2026-12-24",
+        "note": "The price page does not list v2.5 yet. This is the rate the account balance was charged."
+      },
+      "vision": true,
+      "notes": "Nace production System One API, pinned version id, native Choice probabilities. Text and image evidence."
+    },
+    {
       "id": "amos-1-large",
       "label": "Amos 1 large",
       "short_label": "Amos large",
@@ -1153,6 +1170,20 @@
       "notes": "Closed hosted Decision Models configuration (Hosting in EU). The benchmark evaluates native choice probabilities for text and images with automatic model fallback disabled. Verification API access is available by invitation on request via info@decisionmodels.io."
     },
     {
+      "id": "mobius-1",
+      "label": "MOBIUS-1 (30B)",
+      "short_label": "MOBIUS-1",
+      "vendor": "vLLM Semantic Router",
+      "provider": "vllm-sr",
+      "model": "vllm-sr/mobius-1",
+      "color": "#30a2ff",
+      "vision": true,
+      "request": {
+        "revision": "e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729"
+      },
+      "notes": "MOBIUS-1 (30B), open weights under Apache-2.0 at huggingface.co/vllm-sr/mobius-1, called through vLLM Semantic Router's free hosted System One API (a key from its public, account-free key flow). The API serves Hub revision e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729 in BF16 with an FP32 readout, and the adapter checks the returned model and that revision on every answer. Text and image evidence (images sent as data URIs); native choice probabilities from one read of the state. Answers can move slightly with the requests batched with them (the API reports its numerics as approximate). The API is free for research and evaluation and lists no price, so cost is unknown, not zero."
+    },
+    {
       "id": "minimodels-decision-one",
       "label": "Minimodels Decision One",
       "short_label": "Decision One",
@@ -1195,6 +1226,7 @@
     "TypeSafe": "typesafe.ai",
     "Upstage": "upstage.ai",
     "Z.AI": "z.ai",
-    "Decision Models": "decisionmodels.io"
+    "Decision Models": "decisionmodels.io",
+    "vLLM Semantic Router": "vllm-sr.ai"
   }
 }

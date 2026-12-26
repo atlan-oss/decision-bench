@@ -28,6 +28,28 @@
       "completed_at": "2026-11-26T02:25:16.881635+00:00"
     },
     {
+      "model_id": "mobius-1",
+      "label": "MOBIUS-1 (30B)",
+      "vendor": "vLLM Semantic Router",
+      "provider": "vllm-sr",
+      "api_model": "vllm-sr/mobius-1",
+      "accuracy": 0.9514472455648926,
+      "wilson95": [
+        0.936883405976834,
+        0.9627840426965334
+      ],
+      "correct": 1019,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": null,
+      "cost_coverage": 0.0,
+      "cost_per_1000_rows_usd": null,
+      "latency_p50_ms": 207.58915704209358,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-24T13:49:24.368565+00:00"
+    },
+    {
       "model_id": "microsoft-decision-1.1",
       "label": "Microsoft-Decision-1.1",
       "vendor": "Microsoft",
@@ -180,6 +202,28 @@
       "corpus_current": true,
       "full_coverage": true,
       "completed_at": "2026-11-21T13:58:42.482426+00:00"
+    },
+    {
+      "model_id": "drex-max-v2.5",
+      "label": "Drex Max v2.5",
+      "vendor": "Nace",
+      "provider": "drex",
+      "api_model": "drex-max-v2.5",
+      "accuracy": 0.9430438842203548,
+      "wilson95": [
+        0.9275147767700637,
+        0.9554060182568501
+      ],
+      "correct": 1010,
+      "rows": 1071,
+      "errors": 0,
+      "cost_usd": 0.033834395,
+      "cost_coverage": 1.0,
+      "cost_per_1000_rows_usd": 0.031591405228758175,
+      "latency_p50_ms": 540.0315411388874,
+      "corpus_current": true,
+      "full_coverage": true,
+      "completed_at": "2026-12-24T19:33:57.413922+00:00"
     },
     {
       "model_id": "heygen-decision-1",

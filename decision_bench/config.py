@@ -8,7 +8,7 @@ import re
 
 from . import corpus
 
-PROVIDERS = {"bielik-one", "decisionmodels", "openai-compatible", "openrouter-decisions", "typesafe", "kev", "sieve", "prism", "quyet", "sarvam", "drex", "djev", "sage", "tev1", "laya", "workers-ai", "claude-cli", "codex-cli"}
+PROVIDERS = {"bielik-one", "decisionmodels", "openai-compatible", "openrouter-decisions", "typesafe", "kev", "sieve", "prism", "quyet", "sarvam", "drex", "djev", "sage", "tev1", "laya", "workers-ai", "vllm-sr", "claude-cli", "codex-cli"}
 MODEL_ID = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 REQUEST_KEYS = {
     "bielik-one": {"read_twice", "read_twice_max_input_tokens", "permutations", "questions_before_state", "reasoning", "temperature"},
@@ -28,6 +28,7 @@ REQUEST_KEYS = {
     "tev1": set(),
     "laya": set(),
     "workers-ai": set(),
+    "vllm-sr": {"revision"},
     "claude-cli": {"reasoning_effort"},
     "codex-cli": {"reasoning_effort"},
 }
@@ -86,6 +87,11 @@ def _check_model(m):
         raise ConfigError(f"{where}: state_as_text must be true or false")
     if "region" in request and (not isinstance(request["region"], str) or not request["region"].strip()):
         raise ConfigError(f"{where}: region must be a non-empty string")
+    if m["provider"] == "vllm-sr" and "revision" not in request:
+        raise ConfigError(f"{where}: revision is required for provider vllm-sr")
+    if "revision" in request and (not isinstance(request["revision"], str)
+                                  or not re.fullmatch(r"[0-9a-f]{40}", request["revision"])):
+        raise ConfigError(f"{where}: revision must be a full 40-character Hub commit id")
     if "vision" in m and not isinstance(m["vision"], bool):
         raise ConfigError(f"{where}: vision must be true or false")
     pricing = m.get("pricing")
