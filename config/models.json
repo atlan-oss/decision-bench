@@ -1182,6 +1182,17 @@
         "revision": "e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729"
       },
       "notes": "MOBIUS-1 (30B), open weights under Apache-2.0 at huggingface.co/vllm-sr/mobius-1, called through vLLM Semantic Router's free hosted System One API (a key from its public, account-free key flow). The API serves Hub revision e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729 in BF16 with an FP32 readout, and the adapter checks the returned model and that revision on every answer. Text and image evidence (images sent as data URIs); native choice probabilities from one read of the state. Answers can move slightly with the requests batched with them (the API reports its numerics as approximate). The API is free for research and evaluation and lists no price, so cost is unknown, not zero."
+    },
+    {
+      "id": "minimodels-decision-one",
+      "label": "Minimodels Decision One",
+      "short_label": "Decision One",
+      "vendor": "Minimodels",
+      "provider": "laya",
+      "model": "minimodels/decision-one",
+      "color": "#eab308",
+      "vision": true,
+      "notes": "Minimodels Decision One served by its native System One server with structured state rendering and uncertainty-gated reasoning; text and image evidence (images sent as data URIs), native Choice probabilities. The harness ran on the same machine as the server (loopback), so the published median latency includes no public network time; compute is an infrastructure cost, not token pricing."
     }
   ],
   "logos": {
@@ -1198,6 +1209,7 @@
     "Levanto": "levanto.ai",
     "Liquid AI": "liquid.ai",
     "Microsoft": "microsoft.com",
+    "Minimodels": "minimodels.ai",
     "Morph": "morphllm.com",
     "Nace": "nace.ai",
     "OpenAI": "openai.com",
