@@ -1,5 +1,13 @@
 # Changelog
 
+## workflows-v1 0.5 — a synthetic suite next to bench-v4
+
+- 1,899 synthetic rows in six files about decisions that software teams and their agents make: a main file with 20 tasks, office casework, long event logs, packs of five records, attacks, and a symmetry check. bench-v4 and its results do not change. See [docs/authoring-workflows.md](docs/authoring-workflows.md).
+- A model (Claude) wrote the records and their hidden facts, and a written rule turns the facts into the answer. So the scores stay apart from bench-v4, which holds real records with human or objective labels.
+- `run --suite <name>` runs a model on another corpus from `data/corpus/`. The active corpus stays bench-v4 for all other commands.
+- New scripts: `build_workflows.py` writes the files, `audit_workflows.py` tries to prove each row wrong, and `score_workflows.py` prints the scores of the runs of one model.
+- 0.5 is the first public version. Against the earlier draft 0.3: each count in a pack is now the answer equally often (always the same count gave 47% before, and gives 17% now), an attack line always stands at the end of the longest text of the record, two tasks (WFR-4, WFR-5) have a clearer policy, and the audit reads again when a title, a fact or a rule changes.
+
 ## 1.0 — first public release, rebuilt around use cases
 
 - 1,071 rows in 35 tasks and 11 use-case categories, every row a real record from one of 36 public datasets. 122 rows carry an image.

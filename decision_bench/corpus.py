@@ -27,6 +27,15 @@ def digest(value):
     return hashlib.sha256(canonical(value).encode()).hexdigest()
 
 
+def suite_path(name):
+    """The rows of a corpus by its folder name, for example workflows-v1. The active corpus does not change."""
+    folder = ROOT / "data/corpus"
+    names = sorted(p.parent.name for p in folder.glob("*/cases.jsonl"))
+    if name not in names:
+        raise ValueError(f"No corpus named {name!r}; choose one of: {', '.join(names)}")
+    return folder / name / "cases.jsonl"
+
+
 def corpus_path():
     pointer = json.loads((ROOT / "data/corpus/current.json").read_text(encoding="utf-8"))
     return ROOT / pointer["path"]

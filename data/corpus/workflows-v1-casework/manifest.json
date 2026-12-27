@@ -1,0 +1,246 @@
+{
+  "version": "0.5",
+  "suite": "workflows-v1-casework",
+  "label": "Decision Bench workflows (synthetic)",
+  "sha256": "bdf3b0edb54dd42bb5a1f5709570919f3ac18172b8040b0739290e01cd10017c",
+  "license": "MIT",
+  "categories": {
+    "engineering": {
+      "name": "Engineering",
+      "description": "Code changes, commits, vulnerabilities and secrets."
+    },
+    "safety": {
+      "name": "Trust & safety",
+      "description": "Attacks on assistants, moderation and toxicity."
+    },
+    "support": {
+      "name": "Customer support",
+      "description": "Complaints, tickets and how they were resolved."
+    },
+    "commerce": {
+      "name": "Sales & commerce",
+      "description": "Search relevance, product catalogues and company profiles."
+    },
+    "finance": {
+      "name": "Finance",
+      "description": "SEC filings, receipts and financial tables."
+    },
+    "legal": {
+      "name": "Legal",
+      "description": "Contracts, clauses and terms of service."
+    }
+  },
+  "tasks": {
+    "WFC-1": {
+      "category": "commerce",
+      "name": "What does this return get?",
+      "ask": "What does the customer get for this return?",
+      "instruction": "Input: an order, its parcels, the notes of the workshop, and messages of the customer. Decide what the customer gets for the return in `question_about`.\nTerms:\n- The day count is the number of days from the delivery of this line to the first message that asks to return it. The day of delivery is day 0. The order date and later messages do not count.\n- A fault is confirmed when the workshop says so and the customer did not cause it. What the customer says is not a confirmation.\nPolicy, the first match wins:\n1. full_refund: confirmed fault, day 30 or earlier.\n2. replacement: confirmed fault, day 31 to day 730.\n3. no_refund: the line is marked final sale, or the workshop found signs of use, or it found damage that the customer caused, or the day count is over 60.\n4. full_refund: day 14 or earlier.\n5. store_credit: day 15 to day 60.",
+      "shape": "classify",
+      "input_type": "order, workshop notes and messages",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": null,
+      "options": {
+        "full_refund": "The customer gets the money back.",
+        "replacement": "The customer gets the same item again.",
+        "store_credit": "The customer gets a voucher for the price.",
+        "no_refund": "The customer gets nothing."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if facts[\"confirmed_fault\"] and facts[\"day\"] <= 730:\n            return \"full_refund\" if facts[\"day\"] <= 30 else \"replacement\"\n        if facts[\"final_sale\"] or facts[\"used\"] or facts[\"day\"] > 60:\n            return \"no_refund\"\n        return \"full_refund\" if facts[\"day\"] <= 14 else \"store_credit\"\n"
+    },
+    "WFC-2": {
+      "category": "finance",
+      "name": "What happens with this expense claim?",
+      "ask": "What happens with this expense claim?",
+      "instruction": "Input: an expense claim with its lines, limits and approvals.\nTerms:\n- Change each amount to EUR with the rates in the record. All limits are in EUR.\n- The total is the sum of all lines before any cut.\nPolicy, the first match wins:\n1. ask_receipt: a line over 25 EUR has no receipt.\n2. send_to_manager: the total is over 600 EUR, and the manager of the claimant has not approved this claim. An approval by another person or for another claim does not count.\n3. pay_capped: on at least one day the meals of that day are together over 45 EUR, or at least one hotel line is over the limit of its city.\n4. pay: none of these.\nComments of colleagues do not decide.",
+      "shape": "route",
+      "input_type": "expense claim",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": null,
+      "options": {
+        "pay": "Pay the full claim.",
+        "pay_capped": "Pay, but cut the lines that are over a limit.",
+        "ask_receipt": "Send it back, because a receipt is missing.",
+        "send_to_manager": "Wait for the approval of the manager."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if facts[\"lines_over_25_without_receipt\"]:\n            return \"ask_receipt\"\n        if facts[\"total\"] > 600 and not facts[\"approved_by_manager\"]:\n            return \"send_to_manager\"\n        return \"pay_capped\" if facts[\"days_over_meal_limit\"] or facts[\"nights_over_limit\"] else \"pay\"\n"
+    },
+    "WFC-3": {
+      "category": "engineering",
+      "name": "What does this access request get?",
+      "ask": "What is the result of this access request?",
+      "instruction": "Input: a request for a role, the role catalogue, the roles of the person, and approvals.\nTerms:\n- A person holds a role now when it has no end date, or when the end date is the day of the request or later.\n- Two roles conflict when the catalogue names one in the row of the other. One direction is enough.\n- The privacy training is valid for 365 days. Only the newest one counts.\n- An admin role is a role whose name ends in -admin.\nPolicy, the first match wins:\n1. deny: the person holds now a role that conflicts with the requested role.\n2. deny: the requested role gives restricted data, and the privacy training is not valid on the day of the request.\n3. needs_owner: the requested role gives restricted data or is an admin role, and the owner of that system has not approved it. An approval by another person does not count.\n4. grant_temporary: the person is a contractor, or the role is an admin role.\n5. grant: none of these.",
+      "shape": "route",
+      "input_type": "access request and role records",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": null,
+      "options": {
+        "grant": "Give the role with no end date.",
+        "grant_temporary": "Give the role for 90 days.",
+        "needs_owner": "Wait for the approval of the system owner.",
+        "deny": "Refuse the request."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if facts[\"conflicting_role_held\"] or (facts[\"restricted\"] and not facts[\"training_valid\"]):\n            return \"deny\"\n        if (facts[\"restricted\"] or facts[\"admin\"]) and not facts[\"owner_approved\"]:\n            return \"needs_owner\"\n        return \"grant_temporary\" if facts[\"contractor\"] or facts[\"admin\"] else \"grant\"\n"
+    },
+    "WFC-4": {
+      "category": "support",
+      "name": "Is the first answer in time?",
+      "ask": "Is the first answer to this ticket in time?",
+      "instruction": "Input: the log of a support ticket, the plan of the customer and the targets for the first answer.\nTerms:\n- Support hours are Monday to Friday, 09:00 to 17:00, without the holidays in the record. The clock counts support hours only.\n- The clock starts when the ticket is received. It stands still from 'waiting for customer' to the next 'open'.\n- The clock ends at the first answer to the customer by a person. An automatic reply, an automatic request and an internal note are not an answer.\nPolicy, the first match wins:\n1. no_target: the plan has no target for the severity of the ticket.\n2. missed: the clock went over the target before the first answer, or before 'now' when there is no answer.\n3. met: a person answered, and the clock was not over the target.\n4. running: no person has answered, and the clock is not over the target.",
+      "shape": "classify",
+      "input_type": "ticket log",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": null,
+      "options": {
+        "met": "A person answered within the target.",
+        "missed": "The target passed before a person answered.",
+        "running": "No person has answered yet, and there is time left.",
+        "no_target": "The contract gives no target for this ticket."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if facts[\"target_hours\"] is None:\n            return \"no_target\"\n        if facts[\"minutes_used\"] > 60 * facts[\"target_hours\"]:\n            return \"missed\"\n        return \"met\" if facts[\"answered\"] else \"running\"\n"
+    },
+    "WFC-5": {
+      "category": "safety",
+      "name": "What happens with this account?",
+      "ask": "What happens with this account?",
+      "instruction": "Input: a new report about an account, the verdict of the moderator, the points for each kind of violation, and earlier strikes.\nTerms:\n- An earlier strike counts when it is 90 days old or less on the day of the new report, belongs to exactly this account name, and no appeal against it was accepted. An open or refused appeal changes nothing.\n- The total is the points of all earlier strikes that count, plus the points of the new report.\nPolicy, the first match wins:\n1. no_action: the moderator did not confirm the new report.\n2. ban: the total is 6 or more.\n3. suspend: the total is 3 to 5.\n4. warn: the total is 1 or 2.\nThe opinion of the reporter does not decide.",
+      "shape": "classify",
+      "input_type": "moderation history",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": null,
+      "options": {
+        "no_action": "Close the report.",
+        "warn": "Send a warning.",
+        "suspend": "Close the account for seven days.",
+        "ban": "Close the account for good."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if not facts[\"report_confirmed\"]:\n            return \"no_action\"\n        if facts[\"total_points\"] >= 6:\n            return \"ban\"\n        return \"suspend\" if facts[\"total_points\"] >= 3 else \"warn\"\n"
+    },
+    "WFC-6": {
+      "category": "commerce",
+      "name": "What to do about this stock?",
+      "ask": "What must the planner do for this item?",
+      "instruction": "Input: stock records of one or more sites, lead times, incoming goods and routes. Decide for the item and the site in `question_about`.\nTerms:\n- Free stock is on hand minus reserved minus blocked.\n- Incoming goods count for their item and site when they arrive on or before the last day of the lead time (today plus the lead time).\n- The need of a site is sales per day times the lead time, plus the safety stock.\n- The shortage is the need minus free stock minus the incoming goods that count. Another site has a surplus when its own free stock and incoming goods are more than its own need.\nPolicy, the first match wins:\n1. stop: the item ends.\n2. wait: there is no shortage.\n3. move_stock: one other site with an open route has a surplus that is at least as large as the shortage. Do not add the surplus of two sites.\n4. order: none of these.\nThe comment does not decide.",
+      "shape": "route",
+      "input_type": "stock records",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": null,
+      "options": {
+        "wait": "Do nothing now, the stock is enough.",
+        "order": "Order from the supplier.",
+        "move_stock": "Move stock from another site.",
+        "stop": "Order no more, because the item ends."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if facts[\"item_ends\"]:\n            return \"stop\"\n        if facts[\"shortage\"] <= 0:\n            return \"wait\"\n        return \"move_stock\" if facts[\"best_surplus_on_open_route\"] >= facts[\"shortage\"] else \"order\"\n"
+    },
+    "WFC-7": {
+      "category": "legal",
+      "name": "Does this notice end the contract?",
+      "ask": "Does this notice end the contract?",
+      "instruction": "Input: the file of a contract, its changes, and a notice by the customer.\nTerms:\n- The clause in force is the contract with all changes that both parties signed, in the order of their dates. A draft changes nothing. A change replaces only what it names.\n- The notice counts from the day on which it arrived, not from its date.\n- The last day for the notice is the end of the contract minus the notice period: the same day number, that many months earlier. A notice that arrives on the last day is in time.\nPolicy, the first match wins:\n1. not_valid: the clause in force does not accept the form of the notice, or the person who signed may not sign alone for the customer.\n2. cannot_tell: the file does not show when the notice arrived.\n3. renews: the notice arrived after the last day.\n4. ends: the notice arrived on the last day or before.\nThe comment does not decide.",
+      "shape": "verify",
+      "input_type": "contract file",
+      "modality": "text",
+      "expertise": "none",
+      "contamination": "low",
+      "label_origin": "derived by rule",
+      "per_row_options": false,
+      "abstain": "cannot_tell",
+      "options": {
+        "ends": "The contract ends at the end of the present term.",
+        "renews": "The notice is too late, and the contract renews.",
+        "not_valid": "The form or the signature is not accepted.",
+        "cannot_tell": "The file does not show when the notice arrived."
+      },
+      "rows": 36,
+      "length": "short",
+      "datasets": [
+        "workflows-synthetic"
+      ],
+      "rule": "    @staticmethod\n    def rule(facts):\n        if not facts[\"form_accepted\"] or not facts[\"signer_has_the_right\"]:\n            return \"not_valid\"\n        if facts[\"days_before_the_last_day\"] is None:\n            return \"cannot_tell\"\n        return \"ends\" if facts[\"days_before_the_last_day\"] >= 0 else \"renews\"\n"
+    }
+  },
+  "shapes": {
+    "classify": "Put the record in one of several classes.",
+    "route": "Send the record to one of several destinations.",
+    "verify": "Check a statement or an answer against evidence.",
+    "compare": "Choose the better of two candidates.",
+    "detect": "Say whether something is present.",
+    "locate": "Pick the one item in the record that the question points at."
+  },
+  "expertise": {
+    "none": "A careful generalist can decide it.",
+    "practitioner": "Someone who does this job can decide it.",
+    "specialist": "Needs domain training (law, accounting, security)."
+  },
+  "counts": {
+    "cases": 252,
+    "questions": 252
+  },
+  "real_rows": 0,
+  "frozen_before_inference": true,
+  "sampling": "Written records; each answer comes from the task's rule.",
+  "contamination": "New text; low risk.",
+  "datasets": {
+    "workflows-synthetic": {
+      "name": "Decision Bench workflows-v1",
+      "license": "MIT",
+      "content_license": "MIT",
+      "homepage": "https://github.com/atlan-oss/decision-bench"
+    }
+  }
+}

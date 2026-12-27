@@ -393,12 +393,14 @@ def main(argv=None):
         # Publish matching full runs, including ones resumed earlier.
         paths = []
         selected_ids = {model.name for model in dashboard.models}
+        suite = corpus.load_manifest()["suite"]
         for path in sorted((ROOT / "runs").glob("*/run.json")):
             try:
                 meta = json.loads(path.read_text())
             except (OSError, json.JSONDecodeError):
                 continue
             if (meta.get("config", {}).get("model_id") in selected_ids
+                    and meta["config"].get("suite") == suite
                     and str(meta.get("status", "")).startswith("completed")
                     and not path.parent.name.endswith("-subset")):
                 paths.append(path)
