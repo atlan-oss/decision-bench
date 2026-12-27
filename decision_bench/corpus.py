@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 # Paths are resolved from ROOT at call time, so tests can point the package at a temporary tree.
@@ -28,6 +29,10 @@ def digest(value):
 
 
 def corpus_path():
+    """The active corpus, or the suite named in DECISION_BENCH_SUITE (for example workflows-v1)."""
+    suite = os.environ.get("DECISION_BENCH_SUITE")
+    if suite:
+        return ROOT / "data/corpus" / Path(suite).name / "cases.jsonl"
     pointer = json.loads((ROOT / "data/corpus/current.json").read_text(encoding="utf-8"))
     return ROOT / pointer["path"]
 

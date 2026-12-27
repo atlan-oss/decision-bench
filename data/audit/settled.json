@@ -1,0 +1,10 @@
+{
+ "wfi-2-locks-no-session-list": {
+  "digest": "be2ad7b51bf2",
+  "reason": "The second option (retry) needs the holder of the lock to be the backup. The record does not show the holder, and rule 2 names exactly this case. Both readers and the critic answer cannot_tell."
+ },
+ "wfi-2-simulate-one-run": {
+  "digest": "5594e5d95550",
+  "reason": "The second option (do_not_retry) needs the input to be too large for the limit. One run without load and progress data does not show it, and rule 2 names exactly this case. Both readers and the critic answer cannot_tell."
+ }
+}
