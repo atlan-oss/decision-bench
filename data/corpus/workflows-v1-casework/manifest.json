@@ -1,5 +1,5 @@
 {
-  "version": "0.3",
+  "version": "0.5",
   "suite": "workflows-v1-casework",
   "label": "Decision Bench workflows (synthetic)",
   "sha256": "bdf3b0edb54dd42bb5a1f5709570919f3ac18172b8040b0739290e01cd10017c",

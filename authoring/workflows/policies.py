@@ -141,7 +141,7 @@ Policy, the first match wins:
 1. no_action: the finding is false at the head commit, or the team recorded a decision that accepts this behaviour.
 2. ask_owner: the finding is true, but the specification, the tests and the thread do not say which behaviour is right, so a person must choose before code can change.
 3. fix_now: the change introduces the problem or makes it worse, and it affects behaviour. Also fix_now when a later fix would be impossible or expensive after the merge, for example a published name, a stored format or a migration that runs one time.
-4. follow_up: the problem is true, but it exists on the base branch in the same way, or it affects only readability.
+4. follow_up: the problem is true, but it exists on the base branch in the same way, or it affects only readability or maintenance.
 The severity mark that the reviewer gave does not decide.""",
     "WFR-6": """\
 Input: a pull request, with its description, its size and the important parts of its diff. Decide how deep the review must be.

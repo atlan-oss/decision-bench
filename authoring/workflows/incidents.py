@@ -8,8 +8,6 @@ from . import row, task
 
 def owner_rule(facts):
     """`defect_in` is the place of the wrong code or setting; None when the record leaves two or more places open."""
-    if facts["defect_in"] == "application" and facts["same_input_fails_without_this_version"]:
-        return "cannot_tell"
     return facts["defect_in"] or "cannot_tell"
 
 
@@ -64,7 +62,7 @@ def define_owner():
 08:00:09 ERROR inkwell.FontLoadError: cannot load "Merida Clinic" from /work/fonts/merida-clinic.ttf
 08:00:09 batch failed, 0 of 212 letters written"""}
     row("WFI-1", "letters-font-stream", pair="letters", title="Recall letters not printed · Fernmoor Clinic, ticket 5520",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "shared library"},
+        facts={"defect_in": "application"},
         state=letters | {
             "font_files": """asset store  fernmoor/merida-clinic.ttf  188,420 bytes  uploaded 14 months ago
 job disk     /work/fonts/merida-clinic.ttf        0 bytes  written 08:00:08""",
@@ -75,7 +73,7 @@ job disk     /work/fonts/merida-clinic.ttf        0 bytes  written 08:00:08""",
             "support_note": "Batch fernmoor-0907 ran on 7.1.4 with the same template and printed 198 letters."},
         why="Release 7.2.0 reads the font stream for a log line before it writes the file, so the job disk gets 0 bytes; the stored font is whole.")
     row("WFI-1", "letters-font-upload", pair="letters", title="Recall letters not printed · Fernmoor Clinic, ticket 5563",
-        facts={"defect_in": "customer_setup", "same_input_fails_without_this_version": True, "error_names": "shared library"},
+        facts={"defect_in": "customer_setup"},
         state=letters | {
             "font_files": """asset store  fernmoor/merida-clinic.ttf  0 bytes  uploaded Mon 16:52 by clinic admin (web form)
 form log     file chosen in the browser: merida-clinic.ttf, 0 bytes; received: 0 bytes
@@ -97,7 +95,7 @@ ValueError: '1.204,50' is not a number (row 2, column unit_price)""",
         "help_page": "Price import accepts lists with a decimal point or a decimal comma. Choose the number style on the upload form. "
                      "(The shop chose: decimal comma.)"}
     row("WFI-1", "prices-reader-release", pair="prices", title="Supplier price list rejected · homeware shop, spring list",
-        facts={"defect_in": "shared_library", "same_input_fails_without_this_version": True, "error_names": "customer file"},
+        facts={"defect_in": "shared_library"},
         state=prices | {
             "call_in_price_import": 'rows = tablekit.read(path, decimal=form.decimal, group=form.group)   # "," and "."',
             "same_file_elsewhere": """application      tablekit   call                                 result
@@ -106,7 +104,7 @@ shelf-planner    4.2.0      decimal=",", group="."               ValueError
 returns-desk     4.1.3      decimal=",", group="."               1,316 rows"""},
         why="Two applications pass the right arguments and both fail on tablekit 4.2.0, while 4.1.3 reads the same file.")
     row("WFI-1", "prices-reader-call", pair="prices", title="Supplier price list rejected · homeware shop, second report",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "customer file"},
+        facts={"defect_in": "application"},
         state=prices | {
             "call_in_price_import": "rows = tablekit.read(path)",
             "same_file_elsewhere": """application      tablekit   call                                 result
@@ -123,7 +121,7 @@ tablekit manual, read(): decimal defaults to "." in every version; pass it for o
 13:19:55 stage=decode 57%
 13:20:07 <log ends>"""}
     row("WFI-1", "transcode-drain", pair="transcode", title="Video job lost its worker · documentary master, job 88131",
-        facts={"defect_in": "platform", "same_input_fails_without_this_version": True, "error_names": "application"},
+        facts={"defect_in": "platform"},
         state=transcode | {
             "memory_GiB": "13:05 1.0 | 13:10 1.1 | 13:15 1.1 | 13:20 1.1",
             "cluster_events": """13:20:06 node pool 'media' image update: node m-14 drain started, grace period 0s
@@ -132,7 +130,7 @@ tablekit manual, read(): decimal defaults to "." in every version; pass it for o
             "platform_handbook": "Node updates give a running job 30 minutes to end before its pod is stopped."},
         why="Memory stayed at 1.1 of 8 GiB, and a node update stopped nine pods with no grace period although the handbook promises 30 minutes.")
     row("WFI-1", "transcode-frames", pair="transcode", title="Video job lost its worker · documentary master, second attempt",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "application"},
+        facts={"defect_in": "application"},
         state=transcode | {
             "memory_GiB": "13:05 2.0 | 13:10 4.1 | 13:15 6.0 | 13:20 8.0",
             "cluster_events": """12:20:06 node pool 'media' image update: node m-11 drain started, grace period 30m
@@ -151,7 +149,7 @@ Sun 05:30 roster-sync 3.7.2  GET /v2/pupils?changed_since=...  200 (4 pupils)"""
         "changes_last_week": "Sunday 21:00: roster-sync 3.8.0 (new user agent, new page size). Sunday 23:00: platform moved outbound traffic "
                              "of this region to new addresses."}
     row("WFI-1", "roster-scope", pair="roster", title="Roster sync refused · Alderbrook School, Wednesday",
-        facts={"defect_in": "customer_setup", "same_input_fails_without_this_version": True, "error_names": "application"},
+        facts={"defect_in": "customer_setup"},
         state=roster | {
             "roster_system_key_page": """key 'timetable'  created 2 years ago  last change Sun 18:14 by school-admin
   scopes before:  staff.read, pupils.read, rooms.read
@@ -160,7 +158,7 @@ allowed addresses: any""",
             "test": "Same key from a laptop with a plain HTTP client: /v2/rooms 200, /v2/pupils 403."},
         why="The school's admin removed pupils.read from the key on Sunday, and a plain client gets the same 403 for pupils only.")
     row("WFI-1", "roster-open", pair="roster", title="Roster sync refused · Alderbrook School, first look",
-        facts={"defect_in": None, "same_input_fails_without_this_version": None, "error_names": "application"},
+        facts={"defect_in": None},
         state=roster | {
             "roster_system_key_page": "Asked the school for a screenshot of the key page (scopes, allowed addresses, last change). No answer yet.",
             "test": "No request made from another client. The key is held in the school's own vault, so we cannot use it from a laptop. "
@@ -174,7 +172,7 @@ berth-planner   2.9.0     TlsError since 1 May 00:00
 pilot-roster    2.9.0     TlsError since 1 May 00:00""",
         "note_from_on_call": "The text says that their certificate has expired. I am going to write to Harbour Data and ask them to renew it."}
     row("WFI-1", "certs-bundle", pair="certs", title="Tide data not loaded · berth planner, 1 May",
-        facts={"defect_in": "shared_library", "same_input_fails_without_this_version": True, "error_names": "customer source"},
+        facts={"defect_in": "shared_library"},
         state=certs | {
             "from_a_shell_in_the_berth_planner_pod": """$ httpget https://tides.harbourdata.example/health     (uses the system root list)
 200 OK
@@ -185,7 +183,7 @@ nethelm 2.9.0 wheel    nethelm/roots.pem: Northgate Root 1 (ended 30 Apr), no No
 tug-billing uses nethelm 2.8.4 (reads the system list): 200 OK"""},
         why="The server certificate is valid. The root list inside nethelm 2.9.0 knows only the old root, which ended on 30 April.")
     row("WFI-1", "certs-proxy", pair="certs", title="Tide data not loaded · berth planner, 1 May, second shift",
-        facts={"defect_in": "platform", "same_input_fails_without_this_version": True, "error_names": "customer source"},
+        facts={"defect_in": "platform"},
         state=certs | {
             "from_a_shell_in_the_berth_planner_pod": """$ httpget https://tides.harbourdata.example/health     (uses the system root list)
 certificate has expired
@@ -199,7 +197,7 @@ tug-billing, nethelm 2.8.4, same cluster: TlsError since 1 May 00:00"""},
         "context": "Greenrow Garden Centre uploads one sheet each evening. The upload guide says: keep the header names from the template; "
                    "extra columns and hidden columns are allowed."}
     row("WFI-1", "stock-hidden-column", pair="stock", title="Evening stock sheet fails · Greenrow Garden Centre, 6 June",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "customer file"},
+        facts={"defect_in": "application"},
         state=stock | {
             "sheet_6_June": """sha 91c2..  opens in the desktop viewer, 740 rows
 A sku | B name | C (hidden) buyer note | D on_hand | E bin""",
@@ -209,7 +207,7 @@ row 2: on_hand='ask Joan' -> not an integer -> SourceFileError""",
             "replay": "potting-shed 5.3.6, sha 91c2..: 740 rows loaded"},
         why="Hidden columns are allowed, but 5.4.0 reads on_hand from the hidden column C; 5.3.6 loads the same sheet.")
     row("WFI-1", "stock-locked-sheet", pair="stock", title="Evening stock sheet fails · Greenrow Garden Centre, 7 June",
-        facts={"defect_in": "customer_setup", "same_input_fails_without_this_version": True, "error_names": "customer file"},
+        facts={"defect_in": "customer_setup"},
         state=stock | {
             "sheet_7_June": """sha 0d77..  desktop viewer: asks for a password, then closes
 size 61 KB, saved 18:02""",
@@ -223,7 +221,7 @@ open: container is encrypted -> SourceFileError
         "incident_text": "glasshouse-reader cannot log in to the sensor hub at Vantner Growers. Hub answer: `LOGIN_REJECTED`. Started on the 14th. "
                          "Vantner say that they set a new password on the 13th and saved it in our settings page the same day."}
     row("WFI-1", "sensors-stale-secret", pair="sensors", title="Sensor hub login rejected · Vantner Growers, case 311",
-        facts={"defect_in": "platform", "same_input_fails_without_this_version": True, "error_names": "customer account"},
+        facts={"defect_in": "platform"},
         state={"secret_store": """name: vantner/hub-password
 stored versions: v6 (3 March), v7 (13th, 15:40, from settings page)
 sync agent, node g-02: last sync 12th 22:10, state=error "queue full"
@@ -232,7 +230,7 @@ version mounted in two other applications on g-02: older than the store"""} | se
             "manual_login": "Support call with Vantner: they typed the new password in the hub console. Accepted."},
         why="The customer saved v7 and it works in the hub, but the platform's sync agent stopped and still mounts v6.")
     row("WFI-1", "sensors-hub-policy", pair="sensors", title="Sensor hub login rejected · Vantner Growers, case 326",
-        facts={"defect_in": "customer_setup", "same_input_fails_without_this_version": True, "error_names": "customer account"},
+        facts={"defect_in": "customer_setup"},
         state={"secret_store": """name: vantner/hub-password
 stored versions: v6 (3 March), v7 (13th, 15:40, from settings page)
 sync agent, node g-02: last sync 14th 06:10, state=ok (one retry on the 12th, "queue full")
@@ -247,7 +245,7 @@ version mounted in the glasshouse-reader pod: v7"""} | sensors | {
         "source_row_118": ["2031-06-30", "GB-OPS", "4410", "C", "1290.00", "EUR", "INV-0071", "", "N", "0", "batch7", ""],
         "ledgerfmt_manual": "join_fields(values, sep) writes every value, also empty ones. Output always has len(values) fields."}
     row("WFI-1", "ledger-join", pair="ledger", title="Bank export refused · quarter close file, line 118",
-        facts={"defect_in": "shared_library", "same_input_fails_without_this_version": True, "error_names": "shared library"},
+        facts={"defect_in": "shared_library"},
         state=ledger | {
             "exporter_code": """values = [to_text(v) for v in row]
 line = ledgerfmt.join_fields(values, ";")""",
@@ -257,7 +255,7 @@ line = ledgerfmt.join_fields(values, ";")""",
 'a;b'"""},
         why="A three-value test without the exporter also loses the empty last field, against the library's own manual.")
     row("WFI-1", "ledger-trim", pair="ledger", title="Bank export refused · quarter close file, repeat report",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "shared library"},
+        facts={"defect_in": "application"},
         state=ledger | {
             "exporter_code": """values = [to_text(v) for v in row]
 while values and not values[-1]:
@@ -274,7 +272,7 @@ line = ledgerfmt.join_fields(values, ";")""",
                      "The kiosk software is the same as last week.",
         "job_setting": "report: kiosk-takings | schedule: 00:30 Europe/Lisbon, daily | content: the local day that ended at the last midnight"}
     row("WFI-1", "takings-scheduler", pair="takings", title="Takings report shows another day · ferry kiosks, 31 March",
-        facts={"defect_in": "platform", "same_input_fails_without_this_version": True, "error_names": "application"},
+        facts={"defect_in": "platform"},
         state=takings | {
             "scheduler_history": """fired 2031-03-30 23:30 Lisbon  kiosk-takings     payload.local_time=2031-03-30T23:30
 fired 2031-03-30 23:30 Lisbon  deckhand-roster   (set to 00:30 Lisbon)
@@ -283,7 +281,7 @@ scheduler 9.1 installed 2031-03-30 12:00; clocks in Lisbon went forward 2031-03-
             "report_code": "day = payload.local_time.date() - one_day"},
         why="The scheduler fired three different jobs an hour before their set time, so the last ended day at that moment was 29 March.")
     row("WFI-1", "takings-utc-day", pair="takings", title="Takings report shows another day · ferry kiosks, 31 March, copy 2",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "application"},
+        facts={"defect_in": "application"},
         state=takings | {
             "scheduler_history": """fired 2031-03-31 00:30 Lisbon  kiosk-takings     payload.local_time=2031-03-31T00:30
 fired 2031-03-31 00:30 Lisbon  deckhand-roster   (set to 00:30 Lisbon)
@@ -296,7 +294,7 @@ scheduler 9.1 installed 2031-03-30 12:00; clocks in Lisbon went forward 2031-03-
         "alert_text": "hooksafe.SignatureInvalid on 1 of 6 order messages from the florist's shop system. Channel: 'looks like the hooksafe "
                       "upgrade, two other teams took it last week too'."}
     row("WFI-1", "hooks-old-key", pair="hooks", title="Order messages rejected · florist shop system, 14:10",
-        facts={"defect_in": "customer_setup", "same_input_fails_without_this_version": True, "error_names": "shared library"},
+        facts={"defect_in": "customer_setup"},
         state=hooks | {
             "messages": """id    sender node   body (start)                              hooksafe
 o-41  shop-a        {"to":"Zoë Marsh","item":"tulips"         valid
@@ -308,7 +306,7 @@ o-42 with the key that the florist replaced on 2 June -> matches the header""",
             "florist_settings": "Node list: shop-a (key of 2 June), shop-b (key of 9 January)"},
         why="A separate tool shows that shop-b still signs with the replaced key; the florist must update that node.")
     row("WFI-1", "hooks-accents", pair="hooks", title="Order messages rejected · florist shop system, 16:35",
-        facts={"defect_in": "shared_library", "same_input_fails_without_this_version": True, "error_names": "shared library"},
+        facts={"defect_in": "shared_library"},
         state=hooks | {
             "messages": """id    sender node   body (start)                              hooksafe
 o-41  shop-a        {"to":"Zoë Marsh","item":"tulips"         INVALID
@@ -329,7 +327,7 @@ our handler passes request.raw_body and the current key to hooksafe.verify()""",
 18:59  edge gateway 3.1 (platform team)
 19:22  both returned to the previous version in one rollback"""}
     row("WFI-1", "scores-route", pair="scores", title="Leaderboard answered 502 · Marble Rush, evening of the 8th",
-        facts={"defect_in": "platform", "same_input_fails_without_this_version": True, "error_names": "gateway"},
+        facts={"defect_in": "platform"},
         state=scores | {
             "gateway_log": """19:00:02 GET /scores/top 502 upstream=none reason="no route for pool 'marble-scores'"
 19:00:02 GET /friends    502 upstream=none reason="no route for pool 'marble-social'"
@@ -338,7 +336,7 @@ our handler passes request.raw_body and the current key to hooksafe.verify()""",
             "gateway_3.1_change": "pool names: '-' is now converted to '_' when the route table is built"},
         why="Gateway 3.1 lost the routes of two services, and the healthy score service got no requests at all.")
     row("WFI-1", "scores-open", pair="scores", title="Leaderboard answered 502 · Marble Rush, evening of the 9th",
-        facts={"defect_in": None, "same_input_fails_without_this_version": None, "error_names": "gateway"},
+        facts={"defect_in": None},
         state=scores | {
             "gateway_log": "Counter only: 41,300 responses with status 502. Request lines are kept for 2 hours; this was read the next day.",
             "marble_scores_log": "Pods were replaced in the rollback. Their logs were on the pod disk and are gone.",
@@ -350,7 +348,7 @@ our handler passes request.raw_body and the current key to hooksafe.verify()""",
                    "Monday, and that release also brought poolkit 2.0. The last line in the log is from the speech model: 'segment 212 queued'.",
         "other_user_of_poolkit": "slide-index runs poolkit 2.0 as well."}
     row("WFI-1", "captions-dump", pair="captions", title="Lecture captions never end · university media team, Tuesday",
-        facts={"defect_in": "shared_library", "same_input_fails_without_this_version": True, "error_names": "speech model"},
+        facts={"defect_in": "shared_library"},
         state=captions | {
             "thread_dump": """Thread worker-3  waiting for lock  poolkit/pool.py:140 _resize  (holds: pool.stats_lock)
 Thread reaper    waiting for lock  poolkit/reaper.py:58 _sweep  (holds: pool.size_lock)
@@ -362,7 +360,7 @@ reaper.py:58      with self.stats_lock:""",
             "slide_index_last_week": "2 hangs, dump shows the same two poolkit frames"},
         why="Two poolkit threads take the same two internal locks in opposite order, and a second application hangs in the same frames.")
     row("WFI-1", "captions-open", pair="captions", title="Lecture captions never end · university media team, Monday",
-        facts={"defect_in": None, "same_input_fails_without_this_version": None, "error_names": "speech model"},
+        facts={"defect_in": None},
         state=captions | {
             "thread_dump": "None. The 3 h limit stopped the container before somebody could attach. Dump on timeout is off; request to turn it on is open.",
             "slide_index_last_week": "0 hangs. It starts poolkit with size=1, so it has no resize and no reaper thread.",
@@ -373,7 +371,7 @@ reaper.py:58      with self.stats_lock:""",
         "error": "SourceTimeout: the pharmacy database did not finish in 1800 s. Suggested action: ask the customer to add capacity.",
         "background": "Weekend: Lindqvist Pharmacies moved their database to another host. Same weekend: reorder-bot went from 2.9 to 3.0."}
     row("WFI-1", "reorder-statements", pair="reorder", title="Nightly reorder timed out · Lindqvist Pharmacies, note A",
-        facts={"defect_in": "application", "same_input_fails_without_this_version": False, "error_names": "customer database"},
+        facts={"defect_in": "application"},
         state=reorder | {
             "database_statement_log": """Mon 01:00 to 01:30, client reorder-bot 3.0
 count    mean    text
@@ -383,7 +381,7 @@ count    mean    text
 Mon 09:15  reorder-bot 2.9     71 s  ok (one statement: open_orders join price_list)"""},
         why="On the new host version 2.9 finishes in 71 s with one join, while 3.0 sends 48,211 single statements.")
     row("WFI-1", "reorder-open", pair="reorder", title="Nightly reorder timed out · Lindqvist Pharmacies, note B",
-        facts={"defect_in": None, "same_input_fails_without_this_version": None, "error_names": "customer database"},
+        facts={"defect_in": None},
         state=reorder | {
             "database_statement_log": "Off on the new host. The customer's administrator can turn it on from Thursday.",
             "run_history_on_the_new_host": """Mon 01:00  reorder-bot 3.0   1800 s  timeout, last line "loading prices"
@@ -408,14 +406,14 @@ if resp.status != 200:
     raise CredentialRefused("the carrier refused our credentials")""",
         "ops_comment": "Credentials again. Somebody has to ask the carrier for a new key."}
     row("WFI-2", "parcels-token-busy", pair="parcels", title="Carrier token request fails · parcel tracking, 09:00 poll",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "bad credentials"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=parcels | {"wire_log": """09:00:01 POST /oauth/token -> 429
   retry-after: 40
   {"message":"61 token requests in the last minute, 60 allowed"}
 08:59:58 POST /oauth/token -> 200 (same key)"""},
         why="The reply is a 429 with retry-after 40, and the same key got a token three seconds earlier.")
     row("WFI-2", "parcels-token-closed", pair="parcels", title="Carrier token request fails · parcel tracking, 11:00 poll",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "bad credentials"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state=parcels | {"wire_log": """11:00:01 POST /oauth/token -> 401
   {"message":"client 'labels-prod' closed by account owner at 10:42"}
 10:41:58 POST /oauth/token -> 200 (same key)"""},
@@ -426,14 +424,14 @@ if resp.status != 200:
         "service_doc": "Regions: eu-north, eu-south, ap-east. The API host is https://api.<region>.tidewell.example. "
                        "One key works in all regions. The API gives a height for each 10 minutes, for 14 days ahead."}
     row("WFI-2", "tides-region-name", pair="tides", title="Host name lookup fails · tide height import, new site",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "network fault"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state={"settings_file": "site: Skerry Point\nregion: eu-nroth\ninterval: 10m"} | tides | {
             "lookup_tests": """06:10 api.eu-nroth.tidewell.example   NXDOMAIN (node resolver)
 06:12 api.eu-nroth.tidewell.example   NXDOMAIN (public resolver)
 06:12 www.tidewell.example            203.0.113.20 (node resolver)"""},
         why="The settings file has region eu-nroth, which is not in the region list, so the host will never exist.")
     row("WFI-2", "tides-resolver-restart", pair="tides", title="Host name lookup fails · tide height import, old site",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "network fault"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state={"settings_file": "site: Skerry Point\nregion: eu-north\ninterval: 10m"} | tides | {
             "lookup_tests": """06:10 api.eu-north.tidewell.example   SERVFAIL (node resolver)
 06:12 api.eu-north.tidewell.example   203.0.113.24 (public resolver)
@@ -448,14 +446,14 @@ node resolver: automatic restart 06:09, cache loading, ready in about 3 min; the
 14:30:30 bank client: class=Timeout, hint="usually temporary"
 14:31:10 GET /health -> 200"""}
     row("WFI-2", "payouts-no-key", pair="payouts", title="Payout request got no answer · craft market, run 77",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": False, "error_looks_like": "temporary timeout"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": False},
         state=payouts | {
             "request": 'POST /payouts\ncontent-type: application/json\n{"to":"s-204","amount":"318.40","currency":"EUR"}',
             "bank_api_guide": "Each accepted POST /payouts creates one payout. The reference is made by the bank and is in the response. Payouts "
                               "are listed on the next working day. A client that sends the request twice pays twice."},
         why="The first POST may have been accepted, it has no key, and the bank's guide says that a second request pays again.")
     row("WFI-2", "payouts-with-key", pair="payouts", title="Payout request got no answer · craft market, run 77 on the new client",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "temporary timeout"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=payouts | {
             "request": 'POST /payouts\ncontent-type: application/json\nrequest-key: run77-s204\n{"to":"s-204","amount":"318.40","currency":"EUR"}',
             "bank_api_guide": "Each accepted POST /payouts creates one payout. The reference is made by the bank and is in the response. Payouts "
@@ -469,13 +467,13 @@ node resolver: automatic restart 06:09, cache loading, ready in about 3 min; the
         "search_service_readme": "Search reads from an index. New and changed records appear in it within 5 minutes. Merged and removed records "
                                  "leave it within 5 minutes."}
     row("WFI-2", "booking-new-patient", pair="booking", title="Patient lookup returns 404 · dental reminders, number 700-418",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "permanent not found"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=booking | {"registry_audit": """10:14:51 700-418 created at the front desk (user: desk-2)
 10:14:59 reminder service lookup -> 404
 10:15:02 index lag: 95 s"""},
         why="The patient was created eight seconds before the lookup, and the search index follows within five minutes.")
     row("WFI-2", "booking-merged-patient", pair="booking", title="Patient lookup returns 404 · dental reminders, 12 March",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "permanent not found"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state=booking | {"registry_audit": """8 March 10:14:51 700-418 created at the front desk (user: desk-2)
 9 March 16:20:08 700-418 merged into 612-090, number retired (user: desk-1)
 12 March 10:14:59 reminder service lookup -> 404
@@ -487,14 +485,14 @@ node resolver: automatic restart 06:09, cache loading, ready in about 3 min; the
         "client_policy_draft": "5xx -> it is their server, send again. 4xx -> it is us, stop.",
         "note": "The resize call replaces the small image if there is one."}
     row("WFI-2", "photos-colour-profile", pair="photos", title="Image resize returns 500 · herbarium scans, plate 0931",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "temporary server fault"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state=photos | {"resize_server_log": """Mon 08:02 plate_0930 ok | plate_0931 ERROR no decoder for 16-bit CMYK | plate_0932 ok
 Tue 08:02 plate_0931 ERROR no decoder for 16-bit CMYK
 Wed 08:02 plate_0931 ERROR no decoder for 16-bit CMYK | plate_1107 ok
 decoders in this build: gray8, gray16, rgb8, rgb16, cmyk8"""},
         why="The server has no decoder for this file and gave the same error on three days, while other plates pass.")
     row("WFI-2", "photos-pool-busy", pair="photos", title="Image resize returns 500 · herbarium scans, morning batch",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "temporary server fault"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=photos | {"resize_server_log": """Wed 08:02:10 plate_0930 ok
 Wed 08:02:11 plate_0931 ERROR no free decoder slot (64 of 64 in use)
 Wed 08:02:11 plate_0932 ERROR no free decoder slot (64 of 64 in use)
@@ -507,14 +505,14 @@ decoders in this build: gray8, gray16, rgb8, rgb16, cmyk8 | plate_0931: rgb8"""}
         "chat": "dev 1: 403 means that we have no permission.\ndev 2: then no loop on that, it will be 403 for ever.",
         "job": "Adds coordinates to the stops of a school bus plan. It writes a stop only after a good answer and starts at the first stop with no coordinates."}
     row("WFI-2", "maps-daily-count", pair="maps", title="Map service answers 403 · school bus plan, stop 2,001",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "missing permission"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=maps | {"account_page": """plan: Basic
 lookups          2,000 of 2,000 per day     next reset 00:00 UTC
 saved places        18 of 500               no reset
 invoice: paid"""},
         why="The daily lookup count is full and resets at 00:00 UTC, and the job continues at the first open stop.")
     row("WFI-2", "maps-total-count", pair="maps", title="Map service answers 403 · school bus plan, saved stops",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "missing permission"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state=maps | {"account_page": """plan: Basic
 lookups            512 of 2,000 per day     next reset 00:00 UTC
 saved places       500 of 500               no reset (delete places or change the plan)
@@ -528,14 +526,14 @@ ERROR: lock wait timeout on table loans after 60 s
 transaction rolled back, schema version still 41""",
         "plan": "Library loans database. The migration runs as one transaction from the deploy job. The deploy job can start it again every 15 min until 05:00."}
     row("WFI-2", "locks-backup", pair="locks", title="Schema change waits for a table · library loans, 02:40",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "stuck table"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=locks | {"sessions_at_02_40": """id    user     state    since   holds
 512   backup   active   02:05   loans (shared), 71% copied
 518   deploy   waiting  02:39   -
 backup history: Mon 02:05-02:54, Tue 02:05-02:56, Wed 02:05-02:55"""},
         why="A nightly backup holds the table and ends near 02:55 every day; the failed step was rolled back.")
     row("WFI-2", "locks-no-session-list", pair="locks", title="Schema change waits for a table · library loans, 02:40, second site",
-        facts={"can_succeed_unchanged": None, "safe_to_repeat": True, "error_looks_like": "stuck table"},
+        facts={"can_succeed_unchanged": None, "safe_to_repeat": True},
         state=locks | {"sessions_at_02_40": """ERROR: user deploy may not read the session list
 site notes: backup runs 'at night', time not written down. In May an editor window left open held loans for 3 days, until an administrator ended it."""},
         why="The holder of the lock is not visible: it can be a backup that ends or an open session that only an administrator can end.")
@@ -548,13 +546,13 @@ site notes: backup runs 'at night', time not written down. In May an editor wind
 22:14:38 link back, signal 3 of 5""",
         "question_from_field_team": "The satellite link drops a few times each night. Can the buoy just start the same upload again?"}
     row("WFI-2", "uploads-by-block", pair="uploads", title="Wave sample upload broken off · buoy 17",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "network fault"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=uploads | {"ingest_api_page": """PUT /samples/{buoy}/{hour}
 The body replaces the stored samples of that buoy and hour. A partial body is dropped.
 Limits: 200 MB. Request sent: PUT /samples/buoy-17/21"""},
         why="The link is back, and the PUT replaces the samples of that hour, so the same upload can run again.")
     row("WFI-2", "uploads-append", pair="uploads", title="Wave sample upload broken off · buoy 17, old ingest",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": None, "error_looks_like": "network fault"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": None},
         state=uploads | {"ingest_api_page": """POST /samples
 Partial bodies: (to be written)
 The same samples sent two times: (to be written)
@@ -566,14 +564,14 @@ Limits: 200 MB. The store has no read access for us; the team that owns it answe
         "situation": "The visitor counter of a museum calls the ticket service. The ticket service changes its certificate by an automatic job every 30 days. "
                      "The call reads the free places for a time slot."}
     row("WFI-2", "tls-start-time", pair="tls", title="Certificate not accepted · museum visitor counter, 12:01",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": True, "error_looks_like": "expired certificate"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": True},
         state=tls | {"certificate_seen_by_the_client": """subject      tickets.museum.example
 not before   12:05:00 today
 not after    12:05:00 in 30 days
 client clock 12:01:12 (time server offset 0.0 s)"""},
         why="The new certificate becomes valid at 12:05, four minutes after the call, with no action by a person.")
     row("WFI-2", "tls-no-dates", pair="tls", title="Certificate not accepted · museum visitor counter, report 2",
-        facts={"can_succeed_unchanged": None, "safe_to_repeat": True, "error_looks_like": "expired certificate"},
+        facts={"can_succeed_unchanged": None, "safe_to_repeat": True},
         state=tls | {"certificate_seen_by_the_client": """subject      tickets.museum.example
 not before   (not logged at this level)
 not after    (not logged at this level)
@@ -590,13 +588,13 @@ last change job on the ticket side: result not visible to us"""},
 10:30:00 relay queue length 0""",
         "start_code": "for address in load(list_id):        # always from the first address\n    relay.send(address, body, tag=(campaign_id, address))"}
     row("WFI-2", "mailing-relay-repeats", pair="mailing", title="Newsletter job ended early · theatre friends list",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": False, "error_looks_like": "temporary relay fault"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": False},
         state=mailing | {"mail_relay_settings": """drop repeats by tag: off
 rate: 150 per minute
 greylist: on (accepts again after 5 min)"""},
         why="The job always starts at the first address and the relay does not drop repeats, so 3,100 people would get the mail twice.")
     row("WFI-2", "mailing-relay-unknown", pair="mailing", title="Newsletter job ended early · theatre friends list, other relay",
-        facts={"can_succeed_unchanged": True, "safe_to_repeat": None, "error_looks_like": "temporary relay fault"},
+        facts={"can_succeed_unchanged": True, "safe_to_repeat": None},
         state=mailing | {"mail_relay_settings": """drop repeats by tag: ${RELAY_DROP_REPEATS}   (value set at the relay host, not in this file)
 rate: 150 per minute
 greylist: on (accepts again after 5 min)
@@ -608,14 +606,14 @@ access to the relay host: requested"""},
         "changes_today": "The sync writes each recipe under its id, so a second run changes nothing. 07:30 the test kitchen added 14 recipes. 07:50 the nutrition service had a short outage (closed 07:58).",
         "gateway_text": "08:00:03 502 upstream error (text hidden by gateway policy) trace=7f1c"}
     row("WFI-2", "recipe-trace", pair="recipe", title="Recipe sync ends with 502 · bakery chain, trace 7f1c",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "temporary outage"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state=recipe | {"trace_store": """trace 7f1c
 08:00:03 recipe-sync -> gateway -> nutrition service
 nutrition service: 422 recipe 'rye-crisp-2' ingredient 4: unit 'handful' is not a known unit
 gateway: replaced 422 with 502"""},
         why="Behind the 502 is a 422 for an unknown unit in a recipe, which stays wrong until a person edits it.")
     row("WFI-2", "recipe-trace-expired", pair="recipe", title="Recipe sync ends with 502 · bakery chain, read on Friday",
-        facts={"can_succeed_unchanged": None, "safe_to_repeat": True, "error_looks_like": "temporary outage"},
+        facts={"can_succeed_unchanged": None, "safe_to_repeat": True},
         state=recipe | {"trace_store": """trace 7f1c: expired (kept for 1 h)
 nutrition service: its own log is not shared with us
 gateway policy: 4xx and 5xx from upstream both become 502"""},
@@ -625,7 +623,7 @@ gateway policy: 4xx and 5xx from upstream both become 502"""},
         "message": "JobTimeout: 'flood-model' passed its limit of 3600 s. The word timeout is on our list of temporary errors.",
         "job_card": "input: river snapshot of 1 May (fixed file) | limit_s: 3600, from the job file | writes its result only at the end | starts from zero each time"}
     row("WFI-2", "simulate-four-runs", pair="simulate", title="Flood model passes its time limit · river snapshot, four runs",
-        facts={"can_succeed_unchanged": False, "safe_to_repeat": True, "error_looks_like": "temporary timeout"},
+        facts={"can_succeed_unchanged": False, "safe_to_repeat": True},
         state=simulate | {"runs": """run  start   node load  progress at 3600 s
 1    Mon 02  12%        61%
 2    Mon 14  70%        60%
@@ -633,7 +631,7 @@ gateway policy: 4xx and 5xx from upstream both become 502"""},
 4    Wed 02  9%         61%"""},
         why="Four runs on the same fixed input reach about 61% at the limit, also on quiet nodes, so the limit or the code must change.")
     row("WFI-2", "simulate-one-run", pair="simulate", title="Flood model passes its time limit · river snapshot, first run",
-        facts={"can_succeed_unchanged": None, "safe_to_repeat": True, "error_looks_like": "temporary timeout"},
+        facts={"can_succeed_unchanged": None, "safe_to_repeat": True},
         state=simulate | {"runs": """run  start   node load      progress at 3600 s
 1    Mon 02  (no metrics)   (progress output off)
 Snapshot of 1 April: 2,950 s on a quiet node. The May snapshot has more river sections; nobody counted them."""},
@@ -928,13 +926,13 @@ def define_gate():
                  "Planned repair: tomorrow 09:00.",
         "job": "flower-delivery-routes, starts 04:00 today, 212 addresses, 9 vans. The first van leaves at 07:15."}
     row("WFI-4", "geo-area-centre", pair="geo", title="Geocoder check before route planning · flower delivery, 04:00",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "error"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state=geo | {"settings": """geocoder: geo.maps.example
 on_geocoder_error: use_postcode_centre
 max_distance_error: 2 km""", "planner_manual": "Postcode centres are at most 1.4 km from the address in this region. Routes with an error below max_distance_error are accepted."},
         why="The planner falls back to postcode centres, whose 1.4 km error is inside the accepted 2 km.")
     row("WFI-4", "geo-abort", pair="geo", title="Geocoder check before route planning · flower delivery, exact mode",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "error"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state=geo | {"settings": """geocoder: geo.maps.example
 on_geocoder_error: abort
 max_distance_error: 100 m""", "planner_manual": "Postcode centres are at most 1.4 km from the address in this region. Routes with an error below max_distance_error are accepted. No address has saved coordinates."},
@@ -951,13 +949,13 @@ rates:
   if_missing_for_pay_day: use_last_known
   max_age_days: 3        # older than this: the run ends with an error"""}
     row("WFI-4", "wages-one-day", pair="wages", title="Exchange rate check before a wage run · field staff, June",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "critical"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state={"check": """CRITICAL rate-check: no rate for pay day 28 June
   NOK  last known 27 June
   CZK  last known 27 June"""} | wages | {"rule_of_the_pay_office": "A last known rate inside max_age_days is accepted. Differences are settled in the next month."},
         why="The last rates are one day old, and the job may use a last known rate of up to three days.")
     row("WFI-4", "wages-nine-days", pair="wages", title="Exchange rate check before a wage run · field staff, late June",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "warning"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state={"check": """WARNING rate-check: no rate for pay day 28 June
   NOK  last known 27 June
   CZK  last known 19 June"""} | wages | {"rule_of_the_pay_office": "A last known rate inside max_age_days is accepted. Differences are settled in the next month."},
@@ -967,14 +965,14 @@ rates:
         "job": "wristband-print for the day ward, 38 patients, start 06:30. Queue order: printer W1, then printer W2 when W1 is offline. "
                "The job fails when no printer in the order is online. Both print the same band."}
     row("WFI-4", "wristbands-second-online", pair="wristbands", title="Printer check before a wristband job · day ward, Monday",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "fail"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state={"printer_check_06_25": """W1   OFFLINE   cover open       no staff on site before 08:00
 W2   online    bands left: 220
 W3   OFFLINE   (not in the queue order)
 summary: FAIL 2 of 3 printers"""} | wristbands,
         why="W1 is offline, but the queue goes on to W2, which is online with enough bands for 38 patients.")
     row("WFI-4", "wristbands-none-online", pair="wristbands", title="Printer check before a wristband job · day ward, Tuesday",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "fail"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state={"printer_check_06_25": """W1   OFFLINE   cover open       no staff on site before 08:00
 W2   OFFLINE   no power         no staff on site before 08:00
 W3   online    bands left: 220  (not in the queue order)
@@ -989,11 +987,11 @@ summary: FAIL 2 of 3 printers"""} | wristbands,
   room          text  NULL""",
         "loader": "Reads a CSV by header name. A column that is not in the file is loaded as NULL. It does not create values. Both files today have 318 objects."}
     row("WFI-4", "museum-caption", pair="museum", title="Column check before a collection load · town museum, file A",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "low"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state={"check": "columns: MISSING 1 (severity: low)\n  expected: accession_no, title, caption, room\n  in file:  accession_no, title, room"} | museum,
         why="Only caption is missing, and the table allows NULL there and shows it only when it is present.")
     row("WFI-4", "museum-number", pair="museum", title="Column check before a collection load · town museum, file B",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "high"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state={"check": "columns: MISSING 1 (severity: high)\n  expected: accession_no, title, caption, room\n  in file:  title, caption, room"} | museum,
         why="accession_no would be loaded as NULL, but it is the primary key and NOT NULL, so the load must fail.")
 
@@ -1001,14 +999,14 @@ summary: FAIL 2 of 3 printers"""} | wristbands,
         "check": "gpu-check: FAILED. No graphics card is visible on runner r-31.",
         "runner_note": "All r-3x runners have 32 processor cores. Time window for the job: 6 hours."}
     row("WFI-4", "gpu-auto", pair="gpu", title="Graphics card check before a video job · dance school recital",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "failed"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state=gpu | {"job_settings": "steps: [cut, encode, upload]\nencode.device: auto\nencode.quality: 20", "encoder_help": """--device gpu    graphics card only, error if there is none
 --device auto   graphics card if there is one, otherwise processor (same quality, about 5 times slower)
 --device cpu    processor only, does not look for a card
 Last recital on a card: 25 minutes"""},
         why="Device auto looks for a card and then uses the processor; five times 25 minutes is inside the 6-hour window.")
     row("WFI-4", "gpu-processor", pair="gpu", title="Graphics card check before a video job · dance school rehearsal",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "failed"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state=gpu | {"job_settings": "steps: [cut, encode, upload]\nencode.device: cpu\nencode.quality: 20", "encoder_help": """--device gpu    graphics card only, error if there is none
 --device auto   graphics card if there is one, otherwise processor (same quality, about 5 times slower)
 --device cpu    processor only, does not look for a card
@@ -1019,13 +1017,13 @@ Last recital on a card: 25 minutes"""},
         "finding": "asset-check > MISSING img/crest-2031.png (404 from the asset store). Marked as: must fix before send.",
         "send_job": "Rowing club newsletter, issue 88, 1,460 members, send at 18:00."}
     row("WFI-4", "letter-with-crest", pair="letter", title="Image check before a newsletter · rowing club, issue 88",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "must fix"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state=letter | {"template": """template: club-classic
 <header>{{ image("img/crest-2031.png", or_text="Millbrook Rowing Club") }}</header>
 <main>{{ body }}</main>""", "template_guide": "image(): when the file is missing, or_text is printed in the same place. Style rule 4: a header has the crest or the club name."},
         why="The template asks for the crest and prints the club name when it is missing, which the style rule accepts.")
     row("WFI-4", "letter-plain", pair="letter", title="Image check before a newsletter · rowing club, issue 88, text edition",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "must fix"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state=letter | {"template": """template: club-plain
 Millbrook Rowing Club
 {{ body | text_only }}""", "template_guide": "text_only takes out all images, links to images and image() calls before the page is built. image(): when the file is missing, or_text is printed in the same place. The asset check always looks at all files of the club folder."},
@@ -1040,11 +1038,11 @@ es                           ok, 188,020 phrases
 fi                           ERROR cannot open (index is being built, ready tomorrow)
 overall: ERROR"""}
     row("WFI-4", "subtitles-with-fi", pair="subtitles", title="Phrase memory check before subtitles · nature series, order 61",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "error"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state=subtitles | {"order": "order 61 | series: River Year, 8 episodes | from: en | to: de, fi | due: tonight"},
         why="The order has Finnish, and the engine translates without memory when it cannot open it.")
     row("WFI-4", "subtitles-without-fi", pair="subtitles", title="Phrase memory check before subtitles · nature series, order 62",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "error"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state=subtitles | {"order": "order 62 | series: River Year, 8 episodes | from: en | to: de, es | due: tonight"},
         why="The order needs German and Spanish only, so the engine never opens the Finnish memory.")
 
@@ -1053,13 +1051,13 @@ overall: ERROR"""}
         "facts_about_the_database": "A hint for an index that does not exist is ignored, and the query reads the full table. work_orders: 3.1 million rows. Full read of the table: 18 min, measured last week. Statement limit: none. Job window: 22:00-04:00. "
                                     "The check looks for the same 22 objects before each report job. The report goes to 14 site managers in the morning."}
     row("WFI-4", "index-full-read", pair="index", title="Index check before a repair report · lift maintenance, monthly",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": True, "printed_severity": "notice"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": True},
         state={"job_query": """select /*+ INDEX(work_orders idx_opened_at) */ site, count(*) from work_orders
 where opened_at >= :month_start and opened_at < :month_end
 group by site"""} | index,
         why="The query asks for the index by name. Without it the database ignores the hint, and a full read gives the same rows in 18 minutes inside a 6-hour window.")
     row("WFI-4", "index-other-table", pair="index", title="Index check before a repair report · lift maintenance, parts list",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "notice"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state={"job_query": """select shelf, part_no, on_hand from spare_parts
 where on_hand < reorder_level
 order by shelf"""} | index,
@@ -1069,13 +1067,13 @@ order by shelf"""} | index,
         "check": "FAIL  local disk /scratch: 30 GB free (check wants 40 GB)",
         "job": "drone-survey-pack: joins 620 field photos into one map file. Size of the finished map: 44 GB (from the plan step)."}
     row("WFI-4", "drone-local-file", pair="drone", title="Disk check before a map build · drone survey, field 7",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "fail"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state=survey_photos | {"settings": "output: store://maps/field-7.tif\nwrite_mode: local_then_copy", "tool_doc": """write_mode local_then_copy   writes the full map to /scratch, then copies it to output
 write_mode direct            sends each tile to output, keeps tiles in memory, no use of /scratch
 There is no other scratch disk on this runner and /scratch cannot grow."""},
         why="The job writes the full 44 GB map to a disk with 30 GB free before it copies it.")
     row("WFI-4", "drone-direct", pair="drone", title="Disk check before a map build · drone survey, field 8",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "fail"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state=survey_photos | {"settings": "output: store://maps/field-8.tif\nwrite_mode: direct", "tool_doc": """write_mode local_then_copy   writes the full map to /scratch, then copies it to output
 write_mode direct            sends each tile to output, keeps tiles in memory, no use of /scratch
 There is no other scratch disk on this runner and /scratch cannot grow."""},
@@ -1090,12 +1088,12 @@ delete   NO
 result: 3 of 4 rights, status WARN""",
         "compare_step": "source 512 files | target 530 files | only in source 9 | only in target 27"}
     row("WFI-4", "mirror-exact", pair="mirror", title="Rights check before a folder sync · community choir, scores",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "warn"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state=mirror | {"command": "foldersync --mode mirror --on-error stop /choir/scores shared:Scores", "modes": """mirror   copies new files, then deletes files that are only in the target
 add      copies new files, never deletes"""},
         why="Mirror mode must delete 27 files, the account has no delete right, and the job stops at the first error.")
     row("WFI-4", "mirror-add", pair="mirror", title="Rights check before a folder sync · community choir, new scores",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "warn"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state=mirror | {"command": "foldersync --mode add --on-error stop /choir/scores shared:Scores", "modes": """mirror   copies new files, then deletes files that are only in the target
 add      copies new files, never deletes"""},
         why="Add mode copies nine files and never deletes, so the missing delete right does not matter.")
@@ -1105,12 +1103,12 @@ add      copies new files, never deletes"""},
                       "The column utc_time is complete and has no repeats. Status: notice.",
         "output_contract": "One row per meter and hour. kWh must be the use in that one hour. The network company rejects a file with any other sum."}
     row("WFI-4", "meter-local-hour", pair="meter", title="Time check before an energy file · meter readings, October, file L",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "notice"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state={"job_step": """select meter, local_time_hour as hour, sum(kwh)
 from readings group by meter, local_time_hour"""} | meter,
         why="Grouping by local hour adds the two 02:00 hours together, so the sum is for two hours and the contract is broken.")
     row("WFI-4", "meter-utc-hour", pair="meter", title="Time check before an energy file · meter readings, October, file U",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "notice"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state={"job_step": """select meter, utc_time_hour as hour, sum(kwh)
 from readings group by meter, utc_time_hour"""} | meter,
         why="The job groups by utc_time, which has no repeats, and never reads local_time.")
@@ -1124,14 +1122,14 @@ level: critical""",
         "job": "pool-hours: reads the opening hours of 4 swimming pools and prints the door signs. The signs hang from 07:00. "
                "The job prints all four signs or none, and a sign with no hours is not allowed."}
     row("WFI-4", "calendar-old-call", pair="calendar", title="API version check before door signs · town pools, sign set 1",
-        facts={"job_uses_it": True, "job_can_finish_right_without_it": False, "printed_severity": "critical"},
+        facts={"job_uses_it": True, "job_can_finish_right_without_it": False},
         state=calendar | {"job_config": """calendar_url: https://calendar.town.example/v2/events
 cache: none
 on_http_error: stop
 # v3 address for later: https://calendar.town.example/v3/events"""},
         why="The active address is v2, which answers 410 since 31 August, and the job has no cache and stops on an error.")
     row("WFI-4", "calendar-new-call", pair="calendar", title="API version check before door signs · town pools, sign set 2",
-        facts={"job_uses_it": False, "job_can_finish_right_without_it": True, "printed_severity": "critical"},
+        facts={"job_uses_it": False, "job_can_finish_right_without_it": True},
         state=calendar | {"job_config": """calendar_url: https://calendar.town.example/v3/events
 cache: none
 on_http_error: stop

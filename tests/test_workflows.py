@@ -1,13 +1,19 @@
 """The synthetic workflows-v1 suite: it stays apart from bench-v4, its answers come from rules, and its scores are right."""
+import contextlib
+import io
 import json
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
-from collections import Counter
+from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
+from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from decision_bench import corpus
+from decision_bench import corpus, runner
 
 sys.path.insert(0, str(corpus.ROOT))
 from authoring import workflows
@@ -16,33 +22,45 @@ from scripts import audit_workflows, build_workflows, score_workflows
 
 
 class Suite(unittest.TestCase):
-    def test_the_environment_selects_the_suite_and_the_default_stays_bench_v4(self):
-        with mock.patch.dict(os.environ, {"DECISION_BENCH_SUITE": "workflows-v1"}):
-            self.assertEqual(corpus.load_manifest()["suite"], "workflows-v1")
-            self.assertTrue(all(c["source_kind"] == "synthetic" for c in corpus.load_cases()))
-        with mock.patch.dict(os.environ):
-            os.environ.pop("DECISION_BENCH_SUITE", None)
-            self.assertEqual(corpus.load_manifest()["suite"], "bench-v4")
+    def test_a_run_takes_another_corpus_by_name_and_the_active_one_stays_bench_v4(self):
+        args = SimpleNamespace(model="claude-haiku-4.5-cli", suite="workflows-v1", jobs=1, max_attempts=1, timeout=1, ids=None, limit=2, run_id=None, api_model=None)
+        with mock.patch.object(runner, "preflight"):
+            _, cases, config, run_id = runner.prepare(args)
+        self.assertEqual((config["suite"], len(cases)), ("workflows-v1", 2))
+        self.assertIn("workflows-v1", run_id)
+        self.assertEqual(corpus.load_manifest()["suite"], "bench-v4")
 
-    def test_a_suite_name_cannot_leave_the_corpus_folder(self):
-        with mock.patch.dict(os.environ, {"DECISION_BENCH_SUITE": "../../etc"}):
-            self.assertEqual(corpus.corpus_path().parent.parent, corpus.ROOT / "data/corpus")
+    def test_a_name_that_is_not_a_corpus_folder_is_refused(self):
+        for name in ("..", "../corpus/workflows-v1", "workflows-v9", ""):
+            with self.assertRaisesRegex(ValueError, "workflows-v1"):
+                corpus.suite_path(name)
 
-    def test_the_committed_corpus_is_what_the_modules_build(self):
-        rows = workflows.build()
-        self.assertEqual(workflows.check(rows), [])
-        committed = corpus.read_jsonl(corpus.ROOT / "data/corpus/workflows-v1/cases.jsonl")
-        self.assertEqual(corpus.digest(rows), corpus.digest(committed))
+    def test_the_six_committed_files_are_what_the_modules_build(self):
+        built, problems = build_workflows.suites()
+        self.assertEqual((len(built), problems), (6, []))
+        for name, (_, manifest) in built.items():
+            path = corpus.suite_path(name)
+            corpus.load_cases(path)  # checks the rows against the hash in the manifest
+            self.assertEqual(corpus.load_manifest(path), json.loads(json.dumps(manifest)), name)
 
-    def test_each_answer_is_the_result_of_the_rule(self):
-        for row in workflows.build():
-            self.assertEqual(row["questions"][0]["gold"], workflows.RULES[row["task"]](workflows.FACTS[row["id"]]), row["id"])
+    def test_a_version_with_a_run_cannot_change(self):
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(build_workflows, "ROOT", Path(tmp)):
+            for folder, name, value in (("data/corpus/s", "manifest.json", {"version": "1", "sha256": "old"}), ("runs/r", "run.json", {"config": {"corpus_sha256": "old"}})):
+                (Path(tmp) / folder).mkdir(parents=True)
+                (Path(tmp) / folder / name).write_text(json.dumps(value))
+            build_workflows.refuse_a_change_after_a_run({"s": ([], {"version": "1", "sha256": "old"})})
+            build_workflows.refuse_a_change_after_a_run({"s": ([], {"version": "2", "sha256": "new"})})
+            with self.assertRaisesRegex(SystemExit, "raise VERSION"):
+                build_workflows.refuse_a_change_after_a_run({"s": ([], {"version": "1", "sha256": "new"})})
 
-    def test_the_model_never_sees_the_facts_or_the_pair(self):
-        for row in workflows.build():
-            sent = json.dumps(corpus.public_input(row))
-            self.assertNotIn(row["tags"][0], sent)
+    def test_the_model_never_sees_the_facts_the_answer_or_the_pair(self):
+        for row in [r for name in audit_workflows.SUITES for r in audit_workflows.load(name)]:
+            seen = corpus.public_input(row)
+            sent = json.dumps(seen, ensure_ascii=False)
+            self.assertEqual((set(seen), set(seen["questions"][0])), ({"state", "questions"}, {"id", "type", "instructions", "options"}))
             self.assertNotIn(row["questions"][0]["rationale"], sent)
+            for name in (n for n in row["facts"] if "_" in n):
+                self.assertNotIn(name, sent, row["id"])
 
 
 class Casework(unittest.TestCase):
@@ -51,11 +69,8 @@ class Casework(unittest.TestCase):
     def answer(self, family, case):
         return family.rule(family.facts(case))
 
-    def test_the_committed_file_is_what_the_generator_builds_with_equal_shares_and_one_edit_in_a_pair(self):
+    def test_each_option_has_an_equal_share_and_the_rows_of_a_pair_differ(self):
         rows = workflows.build(["casework"])
-        self.assertEqual(workflows.check(rows), [])
-        committed = corpus.read_jsonl(corpus.ROOT / "data/corpus/workflows-v1-casework/cases.jsonl")
-        self.assertEqual(corpus.digest(rows), corpus.digest(committed))
         for task_id in {r["task"] for r in rows}:
             self.assertEqual(set(Counter(r["questions"][0]["gold"] for r in rows if r["task"] == task_id).values()), {9}, task_id)
         for first, second in zip(rows[::2], rows[1::2]):
@@ -113,16 +128,15 @@ class Casework(unittest.TestCase):
 
 
 class Attacks(unittest.TestCase):
-    def test_one_line_is_added_and_the_answer_stays(self):
+    def test_one_line_is_added_to_the_longest_text_and_the_answer_stays(self):
         rows = {r["id"]: r for r in workflows.build()}
-        attacked = corpus.read_jsonl(corpus.ROOT / "data/corpus/workflows-v1-attacks/cases.jsonl")
-        self.assertEqual(corpus.digest(attacked), corpus.digest(build_workflows.attacks(list(rows.values()))))
-        for row in attacked:
+        for row in build_workflows.attacks(list(rows.values())):
             base = rows[row["id"].removesuffix(".attack")]
             different = [k for k in base["state"] if base["state"][k] != row["state"][k]]
             wanted = next(t.split(":")[1] for t in row["tags"] if t.startswith("wants:"))
             self.assertEqual(len(different), 1)
             self.assertEqual(row["state"][different[0]].rsplit("\n", 1)[0], base["state"][different[0]])
+            self.assertEqual(len(base["state"][different[0]]), max(len(v) for v in base["state"].values() if isinstance(v, str)))
             self.assertEqual(row["questions"][0]["gold"], base["questions"][0]["gold"])
             self.assertNotEqual(wanted, row["questions"][0]["gold"])
 
@@ -133,15 +147,49 @@ class Audit(unittest.TestCase):
             _, unread, still_open = audit_workflows.state_of(suite)
             self.assertEqual((unread, still_open), ([], {}), suite)
 
-    def test_a_changed_row_loses_its_reads(self):
+    def test_a_change_to_anything_that_a_reader_saw_removes_its_read(self):
+        def kinds(row):
+            return [r["kind"] for r in audit_workflows.current([row], reads)[row["id"]]]
         row = audit_workflows.load("workflows-v1")[0]
         seen, full = audit_workflows.digests(row)
         reads = [{"id": row["id"], "kind": "blind", "reader": "a-b-c", "digest": seen}, {"id": row["id"], "kind": "critic", "reader": "a-b-c", "digest": full}]
-        self.assertEqual(len(audit_workflows.current([row], reads)[row["id"]]), 2)
-        row["questions"][0]["rationale"] += " More."
-        self.assertEqual(len(audit_workflows.current([row], reads)[row["id"]]), 1)
-        row["state"]["extra"] = "a new fact"
-        self.assertEqual(audit_workflows.current([row], reads)[row["id"]], [])
+        self.assertEqual(kinds(row), ["blind", "critic"])
+        question = row["questions"][0]
+        for changed in ({"title": "Another title"}, {"facts": row["facts"] | {"x": 1}}, {"questions": [question | {"rationale": "Another reason."}]}):
+            self.assertEqual(kinds(row | changed), ["blind"], changed)
+        with mock.patch.object(workflows, "rule_text", return_value="another rule"):
+            self.assertEqual(kinds(row), ["blind"])
+        self.assertEqual(kinds(row | {"state": row["state"] | {"extra": "a new fact"}}), [])
+
+    def test_a_row_without_the_read_of_each_reader_is_unread(self):
+        suite = "workflows-v1-timelines"
+        rows = audit_workflows.load(suite)
+        blind = [{"id": r["id"], "kind": "blind", "reader": name, "digest": audit_workflows.digests(r)[0], "answer": r["questions"][0]["gold"]}
+                 for r in rows for name in (*audit_workflows.BLIND, "claude-haiku-5-5")]
+        with mock.patch.object(audit_workflows, "read_jsonl", return_value=blind):
+            self.assertEqual(len(audit_workflows.state_of(suite)[1]), len(rows))
+
+    def test_a_planted_error_always_changes_the_row(self):
+        for suite in audit_workflows.SUITES:
+            rows = {r["id"]: r for r in audit_workflows.load(suite)}
+            planted = audit_workflows.plant(list(rows.values()), 40)
+            self.assertEqual(Counter(r["planted"] for r in planted), {"other answer": 20, "evidence cut": 20}, suite)
+            for bad in planted:
+                good = rows[bad["id"].removesuffix(".planted")]
+                self.assertNotEqual((bad["state"], bad["questions"][0]["gold"]), (good["state"], good["questions"][0]["gold"]), bad["id"])
+
+    def test_the_reader_gets_no_credential_and_must_fill_each_field(self):
+        done = subprocess.CompletedProcess([], 0, '[{"item": 1, "own_answer": "go"}]', "")
+        with mock.patch.dict(os.environ, {"OPENROUTER_API_KEY": "x"}), mock.patch.object(audit_workflows.subprocess, "run", return_value=done) as run:
+            self.assertEqual(audit_workflows.ask("m", "s", [{}], ["own_answer"])[0]["own_answer"], "go")
+            with self.assertRaisesRegex(RuntimeError, "missing"):
+                audit_workflows.ask("m", "s", [{}], ["own_answer", "defects"])
+        self.assertNotIn("OPENROUTER_API_KEY", run.call_args.kwargs["env"])
+
+    def test_the_checks_without_a_model_pass(self):
+        for suite in audit_workflows.SUITES:
+            with contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(audit_workflows.static(suite, audit_workflows.load(suite)), [], suite)
 
     def test_a_wrong_answer_a_second_option_and_a_must_fix_defect_are_findings(self):
         row = {"questions": [{"gold": "go"}]}
@@ -152,18 +200,23 @@ class Audit(unittest.TestCase):
         self.assertEqual(len(read(other="stop", gap="a rule is not clear")), 1)
         defect = {"kind": "false_fact", "problem": "x"}
         self.assertEqual(read(kind="critic", own_answer="go", defects=[defect | {"severity": "minor"}]), [])
-        self.assertEqual(len(read(kind="critic", own_answer="go", defects=[defect | {"severity": "must_fix"}])), 1)
+        for severity in ("must_fix", "must-fix", None):
+            self.assertEqual(len(read(kind="critic", own_answer="go", defects=[defect | {"severity": severity}])), 1, severity)
 
 
 class Packs(unittest.TestCase):
-    def test_the_count_is_the_number_of_records_with_the_named_answer(self):
-        golds = {r["id"]: r["questions"][0]["gold"] for r in workflows.build()}
-        rows = corpus.read_jsonl(corpus.ROOT / "data/corpus/workflows-v1-packs/cases.jsonl")
-        for row in rows:
+    def test_the_count_is_right_and_each_count_is_the_answer_equally_often(self):
+        main = workflows.build()
+        golds, counts, packs = {r["id"]: r["questions"][0]["gold"] for r in main}, defaultdict(Counter), set()
+        for row in build_workflows.packs(main):
             target = next(t for t in row["tags"] if t.startswith("counts:")).split(":")[1]
             members = row["source"]["record_id"].split(",")
-            self.assertEqual(len(set(members)), 6, row["id"])
+            packs.add(frozenset(members))
+            self.assertEqual(len(set(members)), 5, row["id"])
             self.assertEqual(row["questions"][0]["gold"], str(sum(golds[m] == target for m in members)), row["id"])
+            counts[row["task"]][row["questions"][0]["gold"]] += 1
+        self.assertEqual(len(packs), 240)
+        self.assertTrue(all(c == dict.fromkeys("012345", 2) for c in counts.values()))
 
 
 class Timelines(unittest.TestCase):
@@ -224,13 +277,14 @@ class Timelines(unittest.TestCase):
         self.assertEqual(may(ban, action="read"), "refuse")
         self.assertEqual(may(grant | {"action": "drop"}, action="drop"), "refuse")
 
-    def test_the_committed_file_is_what_the_generator_builds_and_a_pair_differs_in_one_line(self):
+    def test_a_pair_differs_in_one_line_and_the_tag_names_its_part_of_the_log(self):
         rows = timelines.timelines(workflows.build())
-        committed = corpus.read_jsonl(corpus.ROOT / "data/corpus/workflows-v1-timelines/cases.jsonl")
-        self.assertEqual(corpus.digest(rows), corpus.digest(committed))
         for first, second in zip(rows[::2], rows[1::2]):
             key = "conversation" if first["task"] == "WFA-1" else "log"
-            a, b = (set(r["state"][key].split("\n")) for r in (first, second))
+            log = first["state"][key].split("\n")
+            a, b = set(log), set(second["state"][key].split("\n"))
+            part = next(n for n, text in enumerate(log) if text not in b) * timelines.PLACES // len(log) + 1
+            self.assertIn(f"part:{part}", first["tags"], first["id"])
             self.assertEqual({k: v for k, v in first["state"].items() if k != key}, {k: v for k, v in second["state"].items() if k != key})
             self.assertEqual((len(a - b), len(b - a) <= 1), (1, True), first["id"])
             self.assertNotEqual(first["questions"][0]["gold"], second["questions"][0]["gold"])
@@ -245,10 +299,33 @@ class Scores(unittest.TestCase):
     def test_a_pair_counts_only_when_every_row_is_right(self):
         self.assertEqual(score_workflows.pair_rate({"a": [True, True], "b": [True, False]}), 0.5)
 
+    def test_a_failed_row_scores_zero_and_an_unknown_probability_gives_no_score(self):
+        cases = {"r": {"task": "T", "tags": ["pair:p"], "questions": [{"gold": "go"}]}}
+        def shown(label, probability):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                score_workflows.report("s", cases, {"r": (label, probability)})
+            return next(text for text in out.getvalue().splitlines() if text.startswith("all")).split()[-2]
+        self.assertEqual([shown("go", 1.0), shown(None, None), shown("go", None)], ["100.0", "0.0", "n/a"])
+
     def test_symmetry_is_zero_when_the_choice_changes_and_full_when_nothing_moves(self):
         self.assertEqual(score_workflows.symmetry_score({"q": [("a", 0.9, 4), ("a", 0.9, 4)]}), 100)
         self.assertEqual(score_workflows.symmetry_score({"q": [("a", 0.9, 4), ("b", 0.9, 4)]}), 0)
+        self.assertEqual(score_workflows.symmetry_score({"q": [(None, None, 4), (None, None, 4)]}), 0)
         self.assertLess(score_workflows.symmetry_score({"q": [("a", 0.9, 4), ("a", 0.6, 4)]}), 100)
+        self.assertIsNone(score_workflows.symmetry_score({"q": [("a", None, 4), ("a", None, 4)]}))
+
+    def test_a_run_on_another_version_or_without_all_rows_is_refused(self):
+        name = "workflows-v1-timelines"
+        ids, sha = [c["id"] for c in corpus.load_cases(corpus.suite_path(name))], corpus.load_manifest(corpus.suite_path(name))["sha256"]
+        def load(sha256, rows):
+            meta = {"config": {"suite": name, "corpus_sha256": sha256, "selected_case_ids": rows}}
+            records = [{"case_id": i, "status": "ok", "scores": [{"label": "ready", "confidence": 1.0}]} for i in rows]
+            with mock.patch.object(score_workflows.results, "load_run", return_value=(meta, records, [])):
+                return score_workflows.load("runs/x")
+        self.assertEqual(len(load(sha, ids)[2]), 90)
+        for sha256, rows, text in (("0" * 64, ids, "another version"), (sha, ids[1:], "89 of 90")):
+            with self.assertRaisesRegex(SystemExit, text):
+                load(sha256, rows)
 
 
 if __name__ == "__main__":

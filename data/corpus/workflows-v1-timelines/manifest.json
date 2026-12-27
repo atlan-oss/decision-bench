@@ -1,8 +1,8 @@
 {
-  "version": "0.3",
+  "version": "0.5",
   "suite": "workflows-v1-timelines",
   "label": "Decision Bench workflows (synthetic)",
-  "sha256": "04a1a4750300db33b86045eca5a349e33d05cc15eaa99e9b22911cae17da93a8",
+  "sha256": "5774e4af64cf473750e998088193708b5cf3be03a6e532ca557949deb13acc28",
   "license": "MIT",
   "categories": {
     "engineering": {

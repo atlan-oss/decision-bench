@@ -66,7 +66,7 @@ def severity():
     task("WFR-4", category="engineering", name="How serious is this finding?", ask="How serious is this finding?",
          options={"critical": "Stored data is lost for good, someone gets data or access without the right, or the service stops for all.",
                   "major": "A user or a job gets a wrong result or a failure that does not correct itself.",
-                  "minor": "No result is wrong; the effect is slower work, noise, or a failure that corrects itself.",
+                  "minor": "The effect is slower work, noise, or a wrong result or failure that corrects itself.",
                   "none": "The fault has no effect in production today."},
          shape="classify", input_type="review finding and code", expertise="practitioner", rule=severity_rule)
 
@@ -86,7 +86,8 @@ def severity():
               await target.query(
                 "INSERT INTO readings_copy SELECT * FROM jsonb_populate_recordset(null::readings, $1) ON CONFLICT (id) DO NOTHING", [JSON.stringify(page)]);
             }
-            // pages() stops when a page has fewer than 500 rows""")},
+            // pages() stops when a page has fewer than 500 rows
+            // job log for March: 4,327 rows sent, 4,319 inserted, 8 skipped because the id exists""")},
          "The insert ignores an id that exists, so one repeated row for each page costs only a little work."))
 
     pair("WFR-4", "tenant-filter", {
@@ -134,7 +135,7 @@ def severity():
             name: parcel-events   type: classic
             x-delivery-limit: not supported   x-dead-letter-exchange: (none)
             consumers: 1, x-single-active-consumer: true, prefetch 1
-            last 30 days: `handle` failed for good on 3 scans, each time a person took the message out by hand
+            last 30 days: `handle` failed for good on 3 scans; each time the count of processed scans stayed at 0 until a person took the message out by hand
             every parcel scan of all depots goes through this queue; without it no depot can take in or hand out a parcel""")},
          "One bad message goes back to the head of the only consumer for ever, so no scan of any depot is processed."))
 
@@ -445,11 +446,11 @@ def disposition():
         "finding": "minor: the states are stored as 0, 1, 2 by their order in the enum. A new state in the middle changes the meaning of old rows."},
         ("persisted", "Vent state · greenhouse, event history", finding(behaviour=False, forever=True), {
             "diff": "+enum Vent { CLOSED, OPEN, STUCK }\n+  history.append(new Row(ventId, state.ordinal(), clock.instant()));",
-            "storage": "history is append-only, kept 10 years for the insurer; rows cannot be rewritten\nfirst write: at the merge, 4 rows a second"},
+            "storage": "history is append-only and kept 10 years; nobody can rewrite a row\nthe insurer reads the table directly and needs the name of the state in each row\nfirst write: at the merge, 4 rows a second"},
          "From the merge on, rows that nobody may rewrite hold order numbers, so the format cannot be corrected later."),
         ("memory", "Vent state · greenhouse, live view", finding(true=False), {
             "diff": "+enum Vent { CLOSED, OPEN, STUCK }\n+  live.put(ventId, state.ordinal());   // ConcurrentHashMap, read by the same process",
-            "storage": "the map is built again from the sensors at each start; nothing is written to disk or sent out"},
+            "storage": "there is no table and no file; the map starts empty in each process and is filled from the sensors, and nothing is sent out"},
          "Nothing is stored: the map lives in one process and is built again at each start, so there are no old rows that could change their meaning."))
 
     pair("WFR-5", "retry-limit", {
@@ -763,6 +764,7 @@ def depth():
                 +// The dome motor needs 800 ms to stop. Do not start a new move earlier.
                  all changed lines start with // or are inside /* */
                  build: minified output has the same hash as main
+                 test files in this change: none
                  linter directives: none""")},
          "All changed lines are comments, and the build has the same hash as on main."),
         ("directive", "Comment lines · planetarium show control, build tags", change(True), {

@@ -247,8 +247,10 @@ def prepare(args):
         if value is not None and (not math.isfinite(value) or value <= 0):
             raise ValueError(f"--{name.replace('_', '-')} must be positive")
     model = config.get_model(args.model)
-    all_cases = corpus.load_cases()
-    manifest = corpus.load_manifest()
+    suite = getattr(args, "suite", None)
+    path = corpus.suite_path(suite) if suite else None
+    all_cases = corpus.load_cases(path)
+    manifest = corpus.load_manifest(path)
     cases = select(all_cases, args.ids, args.limit)
     preflight(model)
     cfg = frozen_config(model, cases, all_cases, manifest, args.api_model)

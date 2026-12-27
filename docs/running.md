@@ -174,7 +174,8 @@ python3 -m decision_bench run --model gemini-3.5-flash,qwen3-32b     # several m
 ```
 
 Options: `--jobs` (concurrent requests, default 3), `--timeout` (seconds per request, default 180),
-`--max-attempts` (default 2), `--ids a,b,c` (specific rows), `--run-id` (a name of your choice).
+`--max-attempts` (default 2), `--ids a,b,c` (specific rows), `--run-id` (a name of your choice),
+`--suite workflows-v1` (another corpus from `data/corpus/`; see [authoring-workflows.md](authoring-workflows.md)).
 Optional `--rpm` and `--global-rpm` pace request starts, including retries. The global cap is shared
 by benchmark processes in this checkout.
 

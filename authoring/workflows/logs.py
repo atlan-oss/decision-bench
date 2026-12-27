@@ -599,11 +599,11 @@ def sources():
          ("range", "Calibration step · greenhouse sensors, second round", ends("unshown_value"), {"log": """
             bench 2: 24 sensors, 3 points each
             sensor 1..9 ok
-            sensor 10: point 2 of 3
-            fit failed: a reading is outside of the table (readings are not logged on this bench)
+            sensor 10: 3 readings taken, fitting the curve
+            fit failed: a reading is outside of the table
             state saved, sensor 10 is not complete
             exit 1"""},
-          "The fit failed on a reading, and this bench does not log readings. The saved readings of sensor 10 are the next source."))
+          "The fit failed on one of the three readings of sensor 10, and the log does not show which one or its value. The saved readings are the next source."))
 
     shared = {"step": "build-search-cache, container cache-build"}
     pair("WFL-2", "search-cache", shared,

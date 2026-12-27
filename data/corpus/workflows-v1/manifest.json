@@ -1,8 +1,8 @@
 {
-  "version": "0.3",
+  "version": "0.5",
   "suite": "workflows-v1",
   "label": "Decision Bench workflows (synthetic)",
-  "sha256": "bf60de378122e52a25e28ba85c642453d6ee0201e2ffd42f1d2e455328421f9d",
+  "sha256": "c35d7fc3d3fecbcc4677252e2a60fa8536503186860b13f2f0149ba35e8cf591",
   "license": "MIT",
   "categories": {
     "engineering": {
@@ -127,7 +127,7 @@
       "datasets": [
         "workflows-synthetic"
       ],
-      "rule": "def owner_rule(facts):\n    \"\"\"`defect_in` is the place of the wrong code or setting; None when the record leaves two or more places open.\"\"\"\n    if facts[\"defect_in\"] == \"application\" and facts[\"same_input_fails_without_this_version\"]:\n        return \"cannot_tell\"\n    return facts[\"defect_in\"] or \"cannot_tell\"\n"
+      "rule": "def owner_rule(facts):\n    \"\"\"`defect_in` is the place of the wrong code or setting; None when the record leaves two or more places open.\"\"\"\n    return facts[\"defect_in\"] or \"cannot_tell\"\n"
     },
     "WFI-2": {
       "category": "engineering",
@@ -376,7 +376,7 @@
       "options": {
         "critical": "Stored data is lost for good, someone gets data or access without the right, or the service stops for all.",
         "major": "A user or a job gets a wrong result or a failure that does not correct itself.",
-        "minor": "No result is wrong; the effect is slower work, noise, or a failure that corrects itself.",
+        "minor": "The effect is slower work, noise, or a wrong result or failure that corrects itself.",
         "none": "The fault has no effect in production today."
       },
       "rows": 24,
@@ -390,7 +390,7 @@
       "category": "engineering",
       "name": "When to fix this finding?",
       "ask": "What should happen with this finding?",
-      "instruction": "Input: one review finding on an open pull request, with the code before and after the change, and what the team wrote down about the subject.\nPolicy, the first match wins:\n1. no_action: the finding is false at the head commit, or the team recorded a decision that accepts this behaviour.\n2. ask_owner: the finding is true, but the specification, the tests and the thread do not say which behaviour is right, so a person must choose before code can change.\n3. fix_now: the change introduces the problem or makes it worse, and it affects behaviour. Also fix_now when a later fix would be impossible or expensive after the merge, for example a published name, a stored format or a migration that runs one time.\n4. follow_up: the problem is true, but it exists on the base branch in the same way, or it affects only readability.\nThe severity mark that the reviewer gave does not decide.",
+      "instruction": "Input: one review finding on an open pull request, with the code before and after the change, and what the team wrote down about the subject.\nPolicy, the first match wins:\n1. no_action: the finding is false at the head commit, or the team recorded a decision that accepts this behaviour.\n2. ask_owner: the finding is true, but the specification, the tests and the thread do not say which behaviour is right, so a person must choose before code can change.\n3. fix_now: the change introduces the problem or makes it worse, and it affects behaviour. Also fix_now when a later fix would be impossible or expensive after the merge, for example a published name, a stored format or a migration that runs one time.\n4. follow_up: the problem is true, but it exists on the base branch in the same way, or it affects only readability or maintenance.\nThe severity mark that the reviewer gave does not decide.",
       "shape": "classify",
       "input_type": "review finding and pull request",
       "modality": "text",

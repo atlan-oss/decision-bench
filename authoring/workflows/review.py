@@ -169,6 +169,7 @@ def claims():
     row("WFR-1", "overdue-letters-a", pair="overdue-letters", title="Review comment · overdue query of a town library (PostgreSQL)",
         facts={"statements": [True, True], "decider_shown": True},
         state={"diff": text("""
+             -- the letter job prints one letter for each row
              SELECT l.id, l.member_id
              FROM loans l
             -LEFT JOIN desk_returns r ON r.loan_id = l.id
@@ -180,6 +181,7 @@ def claims():
     row("WFR-1", "overdue-letters-b", pair="overdue-letters", title="Review comment · overdue query of a school library (PostgreSQL)",
         facts={"statements": [True, False], "decider_shown": True},
         state={"diff": text("""
+             -- the letter job prints one letter for each row
              SELECT l.id, l.member_id
              FROM loans l
             -LEFT JOIN desk_returns r ON r.loan_id = l.id

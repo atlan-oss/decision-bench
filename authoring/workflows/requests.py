@@ -328,5 +328,5 @@ def destination():
             "state": "11:00. Our lock file has 5.2.0 since yesterday and the visitor form is live with it. The front-end team asks for news in its channel each ten minutes"},
          "The live visitor form leaks data now; until it is closed the text goes only to security, also when a team waits."),
         ("not-used", "Package report · museum guide app, version blocked", message(now=True), {
-            "state": "11:00. Public advisory from this morning. Security checked: our proxy never served 5.2.0, no project has it, so nothing is open on our side. Security asks that all teams stop the package updates that they run today until 5.2.1 is out"},
+            "state": "11:00. Public advisory from this morning. Security closed its case at 10:40: our proxy never served 5.2.0 and no project has it. Security asks that all teams stop the package updates that they run today until 5.2.1 is out"},
          "Security closed the case and the facts are public; all teams must stop their updates today."))

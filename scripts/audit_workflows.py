@@ -4,7 +4,7 @@
   audit_workflows.py checks   [--suite S]    checks without a model: balance, shortcuts, copies, words that give the answer away
   audit_workflows.py read     [--suite S]    two strong models answer each row blind, and a critic reads it with its rule and answer
   audit_workflows.py planted  [--suite S]    the same readers on rows with planted errors: how many errors does the audit find?
-  audit_workflows.py hidden   [--suite S]    a model answers with the values of the record hidden: it must do no better than the most used answer
+  audit_workflows.py hidden   [--suite S]    a model answers with the values of the record hidden: it fails when it beats the most used answer by more than chance
   audit_workflows.py report                  what is read, what is open, and how each finding was settled
 
 Readers run through the Claude Code CLI without tools. Records go to data/audit/<suite>.jsonl with a digest of the row, so a
@@ -15,9 +15,9 @@ import argparse
 import collections
 import copy
 import difflib
-import hashlib
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -29,12 +29,14 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from authoring import bench, workflows
 from authoring.workflows.timelines import timelines
-from decision_bench.corpus import canonical, public_input
+from decision_bench.adapters import HARNESS_SECRETS
+from decision_bench.corpus import canonical, digest, public_input, read_jsonl
 
 AUDIT = ROOT / "data/audit"
 SUITES = ["workflows-v1", "workflows-v1-timelines", "workflows-v1-casework"]
 BLIND = ["claude-opus-5-6", "claude-sonnet-5-6"]
 CRITIC = "claude-opus-5-6"
+READS = {("critic", CRITIC), *(("blind", reader) for reader in BLIND)}
 
 BLIND_PROMPT = """\
 Each item below has a record, the rules of a decision, and the possible answers. Decide each item on its own, from its record and its rules only.
@@ -77,15 +79,9 @@ def load(suite):
     return copy.deepcopy(rows)
 
 
-def short(value):
-    return hashlib.sha256(canonical(value).encode()).hexdigest()[:12]
-
-
 def digests(row):
-    """(what a model sees, the same with the answer and the reason)."""
-    question = row["questions"][0]
-    seen = public_input(row)
-    return short(seen), short([seen, question["gold"], question["rationale"]])
+    """(what a blind reader sees, all that the critic sees: also the title, the facts, the rule, the answer and the reason)."""
+    return digest(public_input(row))[:12], digest(critic_item(0, row))[:12]
 
 
 def pair_of(row):
@@ -94,23 +90,24 @@ def pair_of(row):
 
 # ---- readers -------------------------------------------------------------------------------------------------------
 
-def ask(model, system, items):
-    """One call of the CLI with no tools. Returns the parsed array, or raises after three attempts."""
+def ask(model, system, items, fields):
+    """One call of the CLI with no tools. Returns one object with all `fields` for each item, or raises after three attempts."""
     command = ["claude", "-p", "--model", model, "--tools", "", "--strict-mcp-config", "--mcp-config", '{"mcpServers":{}}', "--safe-mode",
                "--no-session-persistence", "--disable-slash-commands", "--system-prompt", system]
+    env = {k: v for k, v in os.environ.items() if k not in HARNESS_SECRETS}
     problem = ""
     for _ in range(3):
         with tempfile.TemporaryDirectory() as folder:
             try:
-                done = subprocess.run(command, input=json.dumps(items, ensure_ascii=False, indent=1), capture_output=True, text=True, cwd=folder, timeout=900)
+                done = subprocess.run(command, input=json.dumps(items, ensure_ascii=False, indent=1), capture_output=True, text=True, cwd=folder, env=env, timeout=900)
             except subprocess.TimeoutExpired:
                 problem = "timeout"
                 continue
         try:
             found = json.loads(re.search(r"\[.*\]", done.stdout, re.S).group(0))
-            if sorted(f["item"] for f in found) == list(range(1, len(items) + 1)):
+            if sorted(f["item"] for f in found) == list(range(1, len(items) + 1)) and all(f.keys() >= set(fields) for f in found):
                 return sorted(found, key=lambda f: f["item"])
-            problem = "items missing"
+            problem = "items or fields missing"
         except (AttributeError, ValueError, KeyError, TypeError):
             problem = (done.stdout + done.stderr)[-200:]
     raise RuntimeError(problem)
@@ -153,32 +150,25 @@ def pair_batches(rows, size):
     return [b for b in out if b]
 
 
-def records(suite):
-    path = AUDIT / f"{suite}.jsonl"
-    return [json.loads(line) for line in path.read_text().splitlines() if line] if path.exists() else []
-
-
-def read(rows, done=(), jobs=8, keep=lambda record: None, kinds=("blind", "critic")):
+def read(rows, done=(), jobs=8, keep=lambda record: None):
     """Read `rows`, without those that have a current record in `done`. `keep` gets each new record at once."""
     have = {(r["id"], r["kind"], r["reader"], r["digest"]) for r in done}
     size = 3 if len(canonical(rows[0]["state"])) > 3000 else 6
     work = []
     for kind, readers in (("blind", BLIND), ("critic", [CRITIC])):
-        if kind not in kinds:
-            continue
         for reader in readers:
             todo = [r for r in rows if (r["id"], kind, reader, digests(r)[kind == "critic"]) not in have]
             work += [(kind, reader, batch) for batch in (mixed_batches(todo, size) if kind == "blind" else pair_batches(todo, size))]
 
     def one(job):
         kind, reader, batch = job
-        make, system = (blind_item, BLIND_PROMPT) if kind == "blind" else (critic_item, CRITIC_PROMPT)
-        found = ask(reader, system, [make(n, row) for n, row in enumerate(batch, 1)])
+        make, system, fields = ((blind_item, BLIND_PROMPT, ("answer", "sure", "other", "gap")) if kind == "blind" else
+                                (critic_item, CRITIC_PROMPT, ("own_answer", "defects")))
+        found = ask(reader, system, [make(n, row) for n, row in enumerate(batch, 1)], fields)
         out = []
         for row, answer in zip(batch, found):
             base = {"id": row["id"], "kind": kind, "reader": reader, "digest": digests(row)[kind == "critic"]}
-            fields = ("answer", "sure", "other", "gap") if kind == "blind" else ("own_answer", "defects")
-            out.append(base | {name: answer.get(name) for name in fields})
+            out.append(base | {name: answer[name] for name in fields})
         return out
 
     failed = 0
@@ -219,18 +209,18 @@ def findings(row, reads):
             elif record.get("other"):
                 out.append(f"{who} could defend {record['other']}: {record.get('gap')}")
         else:
-            if record.get("own_answer") != gold:
-                out.append(f"critic answers {record.get('own_answer')}")
-            out += [f"critic {d.get('kind')}: {d.get('problem')}" for d in record.get("defects") or [] if d.get("severity") == "must_fix"]
+            if record["own_answer"] != gold:
+                out.append(f"critic answers {record['own_answer']}")
+            out += [f"critic {d.get('kind')}: {d.get('problem')}" for d in record["defects"] if d.get("severity") != "minor"]
     return out
 
 
 def state_of(suite):
-    """(rows, rows without all three reads, {row id: findings without a decision of the author})."""
+    """(rows, ids of rows without a read of each reader, {row id: findings without a decision of the author})."""
     rows = load(suite)
     settled = json.loads((AUDIT / "settled.json").read_text()) if (AUDIT / "settled.json").exists() else {}
-    reads = current(rows, records(suite))
-    unread = [r["id"] for r in rows if len(reads[r["id"]]) < len(BLIND) + 1]
+    reads = current(rows, read_jsonl(AUDIT / f"{suite}.jsonl"))
+    unread = [r["id"] for r in rows if not {(x["kind"], x["reader"]) for x in reads[r["id"]]} >= READS]
     still_open = {}
     for row in rows:
         lines = findings(row, reads[row["id"]])
@@ -240,6 +230,11 @@ def state_of(suite):
 
 
 # ---- checks without a model ----------------------------------------------------------------------------------------
+
+def limit(hits, count):
+    """The most hits that chance explains, when `hits` of `count` is the rate of the most used answer: two standard deviations more."""
+    return hits + 2 * math.sqrt(hits * (1 - hits / count))
+
 
 def words(row):
     return re.findall(r"[a-z_]{3,}", json.dumps(row["state"], ensure_ascii=False).lower())
@@ -284,12 +279,11 @@ def static(suite, rows):
         golds = collections.Counter(r["questions"][0]["gold"] for r in items)
         share = {g: n / len(items) for g, n in golds.items()}
         for option in bench.TASKS[task]["options"]:
-            if not .12 <= share.get(option, 0) <= .45:
-                problems.append(f"{task}: {option} is the answer on {share.get(option, 0):.0%} of the rows (wanted 12% to 45%)")
+            if not .15 <= share.get(option, 0) <= .4:
+                problems.append(f"{task}: {option} is the answer on {share.get(option, 0):.0%} of the rows (wanted 15% to 40%)")
         top, by_words, by_size = max(golds.values()), guess_from_words(items), guess_from_size(items)
-        limit = top + 2 * math.sqrt(len(items) * (top / len(items)) * (1 - top / len(items)))
         for name, hits in (("words", by_words), ("length", by_size)):
-            if hits > limit:
+            if hits > limit(top, len(items)):
                 look.append(f"look at {task}: {name} alone find {hits} of {len(items)} answers; the most used answer finds {top}")
         groups = collections.defaultdict(list)
         for row in items:
@@ -335,12 +329,10 @@ def plant(rows, count):
             bad["questions"][0] |= {k: other["questions"][0][k] for k in ("gold", "rationale")}
             bad["facts"], bad["planted"] = other["facts"], "other answer"
         else:
-            if not isinstance(row["state"], dict):
-                continue
             theirs = set("\n".join(str(v) for v in other["state"].values()).split("\n"))
             kept = {k: "\n".join(line for line in str(v).split("\n") if line in theirs) for k, v in row["state"].items()}
             bad["state"], bad["planted"] = {k: v for k, v in kept.items() if v}, "evidence cut"
-            if not bad["state"]:
+            if not bad["state"] or bad["state"] == row["state"]:
                 continue
         bad["id"] += ".planted"
         out.append(bad)
@@ -350,7 +342,7 @@ def plant(rows, count):
 
 
 def hidden(suite, rows, jobs):
-    """Prints how many answers a model finds from the rules, the options and the names of the keys alone."""
+    """Prints how many answers a model finds from the rules, the options and the names of the keys alone. Returns True when chance does not explain them."""
     batches = [rows[n::max(1, len(rows) // 12)] for n in range(max(1, len(rows) // 12))]
     prompt = BLIND_PROMPT + "\nThe values of each record are hidden. Guess the answer that is most probable, and never leave it empty."
 
@@ -358,12 +350,13 @@ def hidden(suite, rows, jobs):
         items = [blind_item(n, row) for n, row in enumerate(batch, 1)]
         for item in items:
             item["record"] = {key: "(hidden)" for key in item["record"]}
-        return [found["answer"] == row["questions"][0]["gold"] for found, row in zip(ask(BLIND[1], prompt, items), batch)]
+        return [found["answer"] == row["questions"][0]["gold"] for found, row in zip(ask(BLIND[1], prompt, items, ["answer"]), batch)]
 
     with ThreadPoolExecutor(jobs) as pool:
         hits = sum(sum(part) for part in pool.map(one, batches))
     top = sum(max(collections.Counter(r["questions"][0]["gold"] for r in rows if r["task"] == t).values()) for t in {r["task"] for r in rows})
     print(f"{suite}: with the record hidden {hits / len(rows):.0%} right; the most used answer of each task gives {top / len(rows):.0%}")
+    return hits > limit(top, len(rows))
 
 
 def main():
@@ -378,15 +371,17 @@ def main():
     bad = 0
     for suite in args.suite or SUITES:
         rows = [r for r in load(suite) if not args.task or r["task"] in args.task.split(",")]
+        if not rows:
+            continue
         if args.step == "checks":
             problems = static(suite, rows)
             print("\n".join(problems) or "no problems")
             bad += len(problems)
         elif args.step == "read":
             with (AUDIT / f"{suite}.jsonl").open("a") as out:
-                bad += read(rows, records(suite), args.jobs, lambda r: print(canonical(r), file=out, flush=True))
+                bad += read(rows, read_jsonl(AUDIT / f"{suite}.jsonl"), args.jobs, lambda r: print(canonical(r), file=out, flush=True))
         elif args.step == "hidden":
-            hidden(suite, rows, args.jobs)
+            bad += hidden(suite, rows, args.jobs)
         elif args.step == "planted":
             planted, found = plant(rows, args.count), []
             bad += read(planted, (), args.jobs, found.append)
@@ -396,10 +391,12 @@ def main():
                 caught = [r for r in items if findings(r, reads[r["id"]])]
                 print(f"{suite}: planted '{kind}', found {len(caught)} of {len(items)}; missed: {[r['id'] for r in items if r not in caught]}")
         else:
-            rows, unread, still_open = state_of(suite)
+            gold = {r["id"]: r["questions"][0]["gold"] for r in rows}
+            _, unread, still_open = state_of(suite)
+            unread, still_open = [i for i in unread if i in gold], {i: lines for i, lines in still_open.items() if i in gold}
             print(f"{suite}: {len(rows)} rows, {len(unread)} without all reads, {len(still_open)} with an open finding")
             for ident, lines in still_open.items():
-                print(f"  {ident} [{next(r for r in rows if r['id'] == ident)['questions'][0]['gold']}]\n    " + "\n    ".join(lines))
+                print(f"  {ident} [{gold[ident]}]\n    " + "\n    ".join(lines))
             bad += len(unread) + len(still_open)
     return 1 if bad else 0
 

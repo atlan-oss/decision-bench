@@ -76,7 +76,7 @@ class Refund:
                 "customer": rng.choice(PEOPLE), "claim": rng.choice(["It is broken, so I want my money back.", "I never used it.", "I am sure that I am still in time.", "Your page says that returns are free."]),
                 "later": rng.randrange(3, 20)}
 
-    def edits(self, rng, case):
+    def edits(self, case):
         place = case["target"]
         for test in ("none", "fault", "customer", "used", "clean"):
             yield changed(case, "lines", place, "test", value=test)
@@ -148,7 +148,7 @@ class Expenses:
                 "lines": lines, "approver": rng.choice([None, people[1], people[2]]), "approved_claim": number,
                 "remark": rng.choice(["this is all normal, just pay it", "I think a limit is broken somewhere", "the total looks high to me", "all receipts are there, I believe"])}
 
-    def edits(self, rng, case):
+    def edits(self, case):
         for n, line in enumerate(case["lines"]):
             yield changed(case, "lines", n, "receipt", value=not line["receipt"])
             for factor in (.6, 1.5, 1.9):
@@ -232,7 +232,7 @@ class Access:
                 "approver": rng.choice([None, people[1 + systems.index(system)], people[5]]), "approved_role": target,
                 "remark": rng.choice(["we need this today", "I had the same role in my old team", "please give it with no end date", "my team lead knows about it"])}
 
-    def edits(self, rng, case):
+    def edits(self, case):
         yield changed(case, "contractor", value=not case["contractor"])
         for days in (30, 200, 340, 380, 500):
             yield changed(case, "training", value=case["day"] - timedelta(days))
@@ -317,7 +317,7 @@ class Clock:
         return {"level": level, "plan": plan, "severity": severity, "come": come, "events": events, "now": later(30, 600), "holidays": holidays,
                 "number": rng.randrange(4000, 9900), "remark": rng.choice(["We wait for days already!", "Thank you for the quick help.", "This is late again.", "No hurry from our side."])}
 
-    def edits(self, rng, case):
+    def edits(self, case):
         for plan in self.plans:
             yield changed(case, "plan", value=plan)
         for severity in ("high", "normal", "low"):
@@ -395,7 +395,7 @@ class Strikes:
                 "confirmed": rng.random() < .8, "reporter": rng.choice(PEOPLE), "moderator": rng.choice(PEOPLE),
                 "remark": rng.choice(["ban this person now", "it was only a joke, I think", "this is the tenth time", "maybe a warning is enough"])}
 
-    def edits(self, rng, case):
+    def edits(self, case):
         yield changed(case, "confirmed", value=not case["confirmed"])
         for days in (-60, -30, 30, 60, 85):
             if case["today"] + timedelta(days) > case["strikes"][-1]["day"]:
@@ -455,7 +455,7 @@ class Stock:
                 "ends": {item: rng.random() < .25 for item in items}, "routes": {site: rng.random() < .7 for site in sites[1:]},
                 "remark": rng.choice(["the shelf looks full to me", "I would order at once", "the other sites always have too much", "nobody buys this any more"]), "who": rng.choice(PEOPLE)}
 
-    def edits(self, rng, case):
+    def edits(self, case):
         item, site = case["items"][0], case["sites"][0]
         yield changed(case, "ends", item, value=not case["ends"][item])
         for other in case["routes"]:
@@ -545,7 +545,7 @@ class Notice:
     def last_day(self, case):
         return self.months_before(case["end"], self.clause(case)[0])
 
-    def edits(self, rng, case):
+    def edits(self, case):
         yield changed(case, "shown", value=not case["shown"])
         for form in self.forms:
             yield changed(case, "form", value=form)
@@ -593,7 +593,7 @@ def find(family, level, first, second, number):
         facts = family.facts(case)
         if not facts or family.rule(facts) != first:
             continue
-        works = [e for e in family.edits(rng, case) if family.state(e) != family.state(case) and (f := family.facts(e)) and family.rule(f) == second]
+        works = [e for e in family.edits(case) if family.state(e) != family.state(case) and (f := family.facts(e)) and family.rule(f) == second]
         if works:
             return case, rng.choice(works)
     raise ValueError(f"{family.ident} level {level}: no edit turns {first} into {second}")

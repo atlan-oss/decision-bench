@@ -1,9 +1,9 @@
 """timelines: three rules of workflows-v1 applied to a long event log in place of a short record.
 
 The tasks, the options and the rules are those of WFE-2, WFE-3 and WFA-1, so a lower score here comes from the length of the
-evidence and not from a new policy. A seeded generator writes the events of a small invented world. `replay` reads the
+evidence and from the few sentences that explain the log. A seeded generator writes the events of a small invented world. `replay` reads the
 events back to the facts, and the task's rule turns the facts into the answer. Both rows of a pair hold the same log, and
-one event is absent or different in the second row. The place of that event is spread evenly over the log.
+one event is absent or different in the second row. The places of these events are spread over the whole log.
 """
 from __future__ import annotations
 
@@ -329,7 +329,7 @@ class Permission:
 
 
 def second_row(world_type, world, events, wanted, place):
-    """The same log with one event absent or different near `place`, so that the rule gives `wanted`, or None."""
+    """The same log with one event absent or different near `place`, so that the rule gives `wanted`, its facts, and the index of the event. Or None."""
     rule, near = RULES[world_type.task], len(events) / PLACES / 2
     for index in sorted(range(len(events)), key=lambda i: abs(i - place)):
         if abs(index - place) > near:
@@ -338,7 +338,7 @@ def second_row(world_type, world, events, wanted, place):
             other = [changed if i == index else e for i, e in enumerate(events)]
             facts = world_type.replay(world, [e for e in other if e])
             if facts and rule(facts) == wanted:
-                return other, facts
+                return other, facts, index
 
 
 def times(rng, count):
@@ -351,7 +351,7 @@ def times(rng, count):
 
 
 def try_seed(world_type, size, number, seed):
-    """The pair that this seed gives: the first answer, and the second answer after one edit in the wanted part of the log. Or None."""
+    """The pair that this seed gives: the first answer, and the second answer after one edit near the wanted part of the log. Or None."""
     first, second = world_type.pairs[number]
     part = (2 * number + list(SIZES).index(size)) % PLACES
     rng = random.Random(f"{world_type.prefix}:{size}:{number}:{seed}")
@@ -361,7 +361,8 @@ def try_seed(world_type, size, number, seed):
     if facts and RULES[world_type.task](facts) == first:
         other = second_row(world_type, world, events, second, (part + .5) * SIZES[size] / PLACES)
         if other:
-            return world, part, times(rng, len(events)), ((events, facts, first), (*other, second))
+            changed, facts_after, index = other
+            return world, index * PLACES // len(events), times(rng, len(events)), ((events, facts, first), (changed, facts_after, second))
     return None
 
 
