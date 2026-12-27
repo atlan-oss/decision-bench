@@ -45,9 +45,9 @@ function Rank() {
     <ul>
       <li>Only the order of the probabilities counts, not their size.</li>
       <li>Answers with the same probability share one accuracy. A model that gives every answer the same probability has an index equal to its accuracy.</li>
-      <li>A wrong answer costs most when the model was sure of it. On about 1,000 rows, a wrong answer at position 200 costs about 0.15 points; one at position 1,000 costs less than 0.01.</li>
+      <li>A wrong answer costs most when the model was sure of it. On about 1,000 rows, a wrong answer at position 200 costs about 0.16 points; one at position 1,000 costs less than 0.01.</li>
       <li>Good models are near 100, because they are right on almost every answer they are sure of. A model with 96% accuracy can reach at most about 99.9. Read the second decimal and the rank range, which says how many places the rows can tell apart.</li>
-      <li>A key is in dispute when at least 9 in 10 of the models scored on a row give the same answer and it is not the key. The key is probably wrong, and the model most sure of the common answer would lose the most. The index, the rank range and the pair verdicts leave these rows out{out > 0 && <> ({num(out)} now)</>}; accuracy still counts them as wrong. The rule needs at least ten models.</li>
+      <li>A key is in dispute when at least 9 in 10 of the models scored on a row give the same answer and it is not the key. The key may be wrong, and the model most sure of the common answer would lose the most. The index, the rank range and the pair verdicts leave these rows out{out > 0 && <> ({num(out)} now)</>}; accuracy still counts them as wrong. The rule needs at least ten models.</li>
     </ul>
   </>;
 }

@@ -113,7 +113,7 @@ export function subsetMetrics(run, cases) {
   if (metricCache.has(key)) return metricCache.get(key);
   const recs = cases.map(c => result(run.id, c.id)).filter(Boolean);
   const scores = recs.flatMap(r => r.scores), n = scores.length, correct = scores.filter(s => s.correct).length;
-  const index = decisionIndex(cases.filter(c => !disputed(c)).map(c => rowScore(result(run.id, c.id))));
+  const index = decisionIndex(cases.map(c => scoreOn(run, c)));
   const known = recs.map(r => r.cost_usd).filter(v => v != null);
   const bins = []; for (let i = 0; i < 10; i++) bins.push({lo: i / 10, hi: (i + 1) / 10, count: 0, conf: 0, acc: 0});
   for (const s of scores) { if (s.confidence == null) continue; const b = bins[Math.min(9, Math.floor(s.confidence * 10))]; b.count++; b.conf += s.confidence; b.acc += s.correct ? 1 : 0; }
@@ -135,11 +135,7 @@ export const macroF1 = (run, tasks) => meanOf(tasks.map(t => {
 }));
 /* Fit verdict: the plain answer to "can I use this model for this task?" */
 export function verdict(m) { if (!m || m.accuracy == null || !m.questions) return {k: 'na', t: m?.excluded ? 'Not evaluated' : 'Not run'}; const [lo] = m.wilson; if (m.accuracy >= .9 && lo >= .85) return {k: 'ok', t: 'Fits'}; if (m.accuracy >= .8) return {k: 'risk', t: 'Risky'}; return {k: 'no', t: 'Not fit'}; }
-/* The decision index. The model answers only the share of rows it is most sure of, and the index is its accuracy
-   averaged over every share, from its one surest answer to all of them: a wrong answer costs most when the model was
-   sure of it. Only the order of the confidences counts, not their size. A row is [correct, questions, confidence], no
-   confidence being the least sure; rows with the same confidence share their block's accuracy, so with one confidence
-   for every row the index is the accuracy. Null when no row is scored. */
+/* The decision index of rows [correct, questions, confidence]: accuracy averaged over every share of the rows, surest first; docs/protocol.md. */
 export function decisionIndex(rows) {
   const scored = rows.filter(Boolean), area = areaOf(blocksOf(scored), scored.map(r => r[0]), scored.map(r => r[1]));
   return Number.isNaN(area) ? null : area;
@@ -167,8 +163,7 @@ function areaOf(blocks, correct, questions, weights) {
   return area / seen;
 }
 const RANK_DRAWS = 1000, RANK_SEED = 1;
-/* 95% rank range per model after Mogstad et al., "Inference for Ranks", on the decision index; method in
-   docs/protocol.md. models[i][row] is [correct, questions, confidence] or null. */
+/* 95% rank range per model after Mogstad et al., "Inference for Ranks", on the decision index; method in docs/protocol.md. models[i][row] is [correct, questions, confidence] or null. */
 export const rankSpreads = (models, tasks) => rankStats(models, tasks).spreads;
 export const rankGaps = (models, tasks) => rankStats(models, tasks).gaps;
 /* The rank ranges, and for each model i its gap to every other model j on the rows both were scored on: gaps[i].get(j)
@@ -341,9 +336,7 @@ export function caseStats(c) {
   }
   const st = {n, ok, wrong, picks, dots}; statCache.set(c.id, st); return st;
 }
-/* A row whose key is in dispute: at least nine in ten of the models scored on it give one same answer that is not the
-   key. The index and the rank leave these rows out, because a model sure of that answer would lose the most on them;
-   accuracy still counts them. With fewer than ten models an agreement says too little, and no row is in dispute. */
+/* A row whose key is in dispute: at least nine in ten of ten or more models give one same answer that is not the key; docs/protocol.md. */
 const DISPUTE_SHARE = .9, DISPUTE_MODELS = 10;
 export function disputed(c) {
   const st = caseStats(c);

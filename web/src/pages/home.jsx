@@ -182,13 +182,13 @@ function Banner({route}) {
 const SHORT_CAT = {'AI agents': 'Agents', 'Customer support': 'Support', 'Product management': 'Product'};
 const shortCat = name => { const n = name.split(' & ')[0]; return SHORT_CAT[n] || n; };
 const ASC = ['latency', 'cost', 'tokens', 'ece', 'brier', 'errors'];
-/* Why a model has its rank range: the models it reliably beats, those that reliably beat it, and the rest. */
 const VENDOR_RUN = {'reproduced-from-weights': 'The vendor made the published run. The maintainers reproduced it from the public weights.', 'reproduced-at-endpoint': "The vendor made the published run. The maintainers reproduced it at the vendor's endpoint."};
-const VENDOR_RUN_NOTE = 'Vendor run: the vendor made the published run and the maintainers reproduced it, from the public weights or at the vendor\'s endpoint; hover the mark to see which. The maintainers ran every other result.';
+const VENDOR_RUN_NOTE = 'Vendor run: the vendor made the published run and the maintainers reproduced it, from the public weights or at the vendor\'s endpoint; hover the mark to see which.';
 const INDEX_TIP = 'Decision index, 0 to 100. The model answers only the share of rows it is most sure of; the index is its accuracy averaged over every share, from its surest answer to all rows. A wrong answer costs most when the model was sure of it. Rows whose key is in dispute are left out.';
 const disputeNote = cases => { const n = cases.filter(B.disputed).length; return n > 0 && `${plural(n, 'row')} left out of the index and the rank: on each, at least 9 in 10 models give the same answer and it is not the key, so the key is in dispute. Accuracy still counts them as wrong. They are marked in the list of rows at the end of this page.`; };
 const RANK_NOTE = '# is the order by the decision index. Index: the model answers only the share of rows it is most sure of, and the index is its accuracy averaged over every share, from its surest answer to all rows, so a wrong answer costs most when the model was sure of it. Rank range: the places a model could hold at 95% confidence, from comparing the index of each pair of models on the rows both were scored on; a range from 1st means no model is reliably ahead of it. Hover a range to see how many models are reliably ahead or behind.';
 const VS_NOTE = 'vs: each model against the model you pick, on the rows both were scored on. Ahead or Behind means the gap in the index holds at 95% confidence; Too close means it could be noise. The numbers count the rows only this model got right, then the rows only the picked model got right. Hover for the gap and its interval.';
+/* Why a model has its rank range: the models it reliably beats, those that reliably beat it, and the rest. */
 const rangeTip = (name, [best, worst], n) => tip(name, [['Rank range', B.rankText([best, worst])], ['Reliably better than', plural(n - worst, 'model')], ['Reliably worse than', plural(best - 1, 'model')], ['Too close to call', plural(worst - best, 'model')]]);
 /* The reference row's tint: stronger than the hover tint, and solid so the sticky Model cell carries it too. */
 const BASE_BG = {background: 'color-mix(in oklab, var(--foreground) 8%, var(--card))'};
@@ -247,7 +247,7 @@ export function UseCaseRadar({route, runs, cases, start}) {
 }
 /* Holds the extra-columns toggle so flipping it re-renders only the table, not the charts below. */
 function LeaderboardSection({route, runs, cases}) {
-  const [more, setMore] = useState(false), cat = route.q.get('category') || '';
+  const [more, setMore] = useState(() => route.q.has('vs')), cat = route.q.get('category') || '';
   const toggle = <Button variant="ghost" size="sm" className="text-muted-foreground max-md:hidden" title="Each model against one you pick, tokens, macro F1, calibration and errors" aria-expanded={more} data-track="leaderboard_columns" onClick={() => setMore(v => !v)}>{more ? 'Fewer columns' : 'More columns'}<ChevronDownIcon className={cn('size-3.5 transition-transform', more && 'rotate-180')} /></Button>;
   const scope = `${cat ? `${B.catInfo(cat).name} rows` : 'All rows'}${route.q.get('modality') ? ` · ${route.q.get('modality')} inputs` : ''}`;
   return <Section id="leaderboard" title="Leaderboard" actions={toggle} description={<><span className="max-md:hidden">{scope}. Click a column to re-sort.</span><span className="md:hidden">{scope} · {plural(cases.length, 'row')} in {new Set(cases.map(c => c.task)).size} tasks.</span></>} className="mt-6 md:mt-8">
