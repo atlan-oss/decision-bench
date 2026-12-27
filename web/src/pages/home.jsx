@@ -248,7 +248,7 @@ export function UseCaseRadar({route, runs, cases, start}) {
 /* Holds the extra-columns toggle so flipping it re-renders only the table, not the charts below. */
 function LeaderboardSection({route, runs, cases}) {
   const [more, setMore] = useState(false), cat = route.q.get('category') || '';
-  const toggle = <Button variant="ghost" size="sm" className="text-muted-foreground max-md:hidden" title="Tokens, macro F1, calibration and errors" aria-expanded={more} data-track="leaderboard_columns" onClick={() => setMore(v => !v)}>{more ? 'Fewer columns' : 'More columns'}<ChevronDownIcon className={cn('size-3.5 transition-transform', more && 'rotate-180')} /></Button>;
+  const toggle = <Button variant="ghost" size="sm" className="text-muted-foreground max-md:hidden" title="Each model against one you pick, tokens, macro F1, calibration and errors" aria-expanded={more} data-track="leaderboard_columns" onClick={() => setMore(v => !v)}>{more ? 'Fewer columns' : 'More columns'}<ChevronDownIcon className={cn('size-3.5 transition-transform', more && 'rotate-180')} /></Button>;
   const scope = `${cat ? `${B.catInfo(cat).name} rows` : 'All rows'}${route.q.get('modality') ? ` · ${route.q.get('modality')} inputs` : ''}`;
   return <Section id="leaderboard" title="Leaderboard" actions={toggle} description={<><span className="max-md:hidden">{scope}. Click a column to re-sort.</span><span className="md:hidden">{scope} · {plural(cases.length, 'row')} in {new Set(cases.map(c => c.task)).size} tasks.</span></>} className="mt-6 md:mt-8">
     <div className="md:hidden"><LeaderList runs={runs} cases={cases} /></div>
@@ -282,7 +282,7 @@ function Leaderboard({route, runs, cases, more}) {
             <Th k="index" title={INDEX_TIP}>Index</Th>
             <Th k="accuracy" title="Share of rows answered as the key does, with its Wilson 95% interval">Accuracy</Th>
             <Th title="Places the model could hold at 95% confidence: best is 1 + the models reliably ahead, worst is the number of models minus those reliably behind">Rank range</Th>
-            {base && <Th className="w-48 max-w-48 min-w-48" title={`Each model's index against that of ${B.runName(base)}, on the rows both were scored on: Ahead, Behind or Too close at 95% confidence, then the rows only this model got right – the rows only ${B.ident(base).short} got right. Pick another model here.`}><VsPicker route={route} runs={byIndex} base={base} /></Th>}
+            {more && base && <Th className="w-48 max-w-48 min-w-48" title={`Each model's index against that of ${B.runName(base)}, on the rows both were scored on: Ahead, Behind or Too close at 95% confidence, then the rows only this model got right – the rows only ${B.ident(base).short} got right. Pick another model here.`}><VsPicker route={route} runs={byIndex} base={base} /></Th>}
             {cols.map(k => <Th key={k} k={`col:${k}`} className={cn('px-1.5 text-right', cat && 'text-xs leading-tight whitespace-normal [&_button]:max-w-[84px] [&_button]:text-right')} title={`${colName(k)}: accuracy on ${colCases(k).length} rows`}>{cat ? colName(k) : shortCat(colName(k))}</Th>)}
             <Th k="latency" className="text-right" title="Median wall-clock time per row">Latency</Th>
             <Th k="cost" className="text-right" title="Cost per 1,000 rows: provider-reported, else estimated from list prices">$ / 1k</Th>
@@ -290,7 +290,7 @@ function Leaderboard({route, runs, cases, more}) {
           </tr></thead>
           <tbody>
             {sorted.map(([r, m]) => { const ci = m.wilson, tp = m.tokensIn == null ? null : m.tokensIn + (m.tokensOut || 0);
-              const isBase = r.id === base?.id;
+              const isBase = more && r.id === base?.id;
               return <tr key={r.id} className="border-b transition-colors last:border-0 hover:bg-muted/40" style={isBase ? BASE_BG : undefined}>
                 <td className="py-2.5 pl-5 text-muted-foreground tabular-nums">{B.positionOf(m, all) ?? '—'}</td>
                 {/* Stays put while the use-case columns scroll sideways on narrower screens. */}
@@ -303,7 +303,7 @@ function Leaderboard({route, runs, cases, more}) {
                   </span>
                 </td>
                 <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums" data-tip={rank.has(r.id) ? rangeTip(B.runName(r), rank.get(r.id), rank.size) : undefined}>{B.rankText(rank.get(r.id))}</td>
-                {base && <VsCell r={r} base={base} g={gaps.get(r.id)} n={rank.size} />}
+                {more && base && <VsCell r={r} base={base} g={gaps.get(r.id)} n={rank.size} />}
                 {cols.map(k => { const s = B.subsetMetrics(r, colCases(k)); return <td key={k} className="px-1.5 py-2.5 text-right text-foreground/80 tabular-nums" data-tip={s.questions ? tip(`${B.runName(r)} · ${colName(k)}`, [['Accuracy', pct(s.accuracy)], ['95% interval', ciText(s.wilson)], ['Correct', `${s.correct}/${s.questions}`]]) : undefined}>{s.questions ? pct0(s.accuracy) : s.excluded ? <span title="Not evaluated: image required, but no image was sent.">N/E</span> : <Dash />}</td>; })}
                 <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">{ms(m.latency.p50)}</td>
                 <td className={cn('px-3 py-2.5 text-right whitespace-nowrap tabular-nums', !more && 'pr-5')}>{money(m.costPer1k)}{m.costCoverage != null && m.costCoverage < 1 && <sup className="text-warn" title={`Cost known for ${pct(m.costCoverage)} of rows`}>*</sup>}</td>
@@ -316,7 +316,7 @@ function Leaderboard({route, runs, cases, more}) {
     <Notes items={[
       RANK_NOTE,
       disputeNote(cases),
-      base && VS_NOTE,
+      more && base && VS_NOTE,
       runs.some(r => B.ident(r).vendorRun) && VENDOR_RUN_NOTE,
       B.allCases.some(c => B.isImageTask(c.task)) && '** Image-only cases excluded when the image was not sent. N/E = not evaluated.',
       partial && '* Cost known for part of the rows.',
