@@ -77,14 +77,15 @@ own label is scored even when it disagrees with its own highest probability; tha
 Order on the leaderboard is by the decision index, and `#` is that order. For the index, the model answers only the
 share of rows it is most sure of; the index is its accuracy averaged over every share, from its one surest answer to
 all rows, on a scale of 0 to 100. A wrong answer costs most when the model was sure of it. Only the order of the stated
-probabilities counts, not their size. Answers with the same probability share one accuracy, so a model that gives every
-answer the same probability has an index equal to its accuracy. A row with no valid answer is the least sure.
+probabilities counts, not their size. Answers with the same probability share one accuracy. A row with no valid
+answer is the least sure.
 
 The index and everything built on it (the rank range and the pair verdicts) leave out the rows whose key is in dispute.
-A key is in dispute when at least 9 in 10 of the full runs scored on the row give the same answer and that answer is not
-the key. On such a row every model is wrong by the key, but the model most sure of the common answer would lose the
-most. Accuracy still counts these rows as wrong, so it matches the published scores. The rule needs at least ten full
-runs, and the set of rows can change when a model is added.
+These rows are the fixed list in `config/disputed_rows.json`, with the reason for each row. A row is on the list when
+at least 9 in 10 of the full runs gave one same answer and that answer is not the key. On such a row every model is
+wrong by the key, but the model most sure of the common answer would lose the most. Accuracy still counts these rows as
+wrong, so it matches the published scores, and the corpus does not change. A new model does not change the list: a
+change to the list is a reviewed change to that file. `compare` leaves the same rows out.
 
 The site's rank range column is a 95% range of plausible places for each model on that index, after
 Mogstad, Romano, Shaikh and Wilhelm, *Inference for Ranks*. The index of each pair of models is compared on the rows both were scored on.

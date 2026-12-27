@@ -228,6 +228,11 @@ python3 -m decision_bench report --include-runs   # also local runs/, e.g. one s
 python3 -m decision_bench serve                   # http://127.0.0.1:8765
 ```
 
+`serve` exposes only `site/`, not the repository or `.env`. The viewer is a React app in `web/`; build it into
+`site/` once with `make site` (`npm ci --prefix web && npm run build --prefix web`), and after `report` `site/` is a
+complete static site. For live editing, `npm run dev --prefix web` serves the viewer with hot reload at
+http://localhost:5173, reading the data in `site/`.
+
 ## Compare a candidate with the model in use
 
 ```sh
@@ -242,10 +247,11 @@ above zero. NOT DECIDED: none of these, and the note says about how many rows ca
 rows where the two models give different answers: rows with the same answer add nothing to the gap, so only those rows
 need a trusted label. On the published board the public answer key stands in for those labels.
 
-`serve` exposes only `site/`, not the repository or `.env`. The viewer is a React app in `web/`; build it into
-`site/` once with `make site` (`npm ci --prefix web && npm run build --prefix web`), and after `report` `site/` is a
-complete static site. For live editing, `npm run dev --prefix web` serves the viewer with hot reload at
-http://localhost:5173, reading the data in `site/`.
+`rows` is the number of rows compared: the rows both models were scored on, without the rows in
+`config/disputed_rows.json` and without an image row that one of the two got without its image. A run that is partial
+or on an older corpus is marked, and its verdict holds only for the rows it has. This verdict is not the pair verdict on
+the site. The site compares the decision index of two models and corrects for all the pairs on the board; `compare`
+compares error rates against one model, with a margin.
 
 ## Tests and checks
 

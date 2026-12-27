@@ -127,6 +127,16 @@ def load_models():
     return models
 
 
+def load_disputed(suite, cases):
+    """Row id to the reason its key is in dispute, for one suite; the site and compare leave these rows out of verdicts."""
+    path = corpus.ROOT / "config/disputed_rows.json"
+    rows = json.loads(path.read_text(encoding="utf-8")).get(suite, {}) if path.exists() else {}
+    unknown = sorted(set(rows) - {c["id"] for c in cases})
+    if unknown:
+        raise ConfigError(f"config/disputed_rows.json {suite}: not rows of the corpus: {', '.join(unknown)}")
+    return rows
+
+
 def load_logos():
     """Vendor name to the vendor's domain, which names site/assets/logos/<domain>.png."""
     logos = _read().get("logos", {})

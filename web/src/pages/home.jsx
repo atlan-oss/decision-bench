@@ -185,7 +185,7 @@ const ASC = ['latency', 'cost', 'tokens', 'ece', 'brier', 'errors'];
 const VENDOR_RUN = {'reproduced-from-weights': 'The vendor made the published run. The maintainers reproduced it from the public weights.', 'reproduced-at-endpoint': "The vendor made the published run. The maintainers reproduced it at the vendor's endpoint."};
 const VENDOR_RUN_NOTE = 'Vendor run: the vendor made the published run and the maintainers reproduced it, from the public weights or at the vendor\'s endpoint; hover the mark to see which.';
 const INDEX_TIP = 'Decision index, 0 to 100. The model answers only the share of rows it is most sure of; the index is its accuracy averaged over every share, from its surest answer to all rows. A wrong answer costs most when the model was sure of it. Rows whose key is in dispute are left out.';
-const disputeNote = cases => { const n = cases.filter(B.disputed).length; return n > 0 && `${plural(n, 'row')} left out of the index and the rank: on each, at least 9 in 10 models give the same answer and it is not the key, so the key is in dispute. Accuracy still counts them as wrong. They are marked in the list of rows at the end of this page.`; };
+const disputeNote = cases => { const n = cases.filter(B.disputed).length; return n > 0 && `${plural(n, 'row')} left out of the index and the rank: on each, almost every model gives the same answer and it is not the key, so the key is in dispute. The list of these rows is fixed in the repository. Accuracy still counts them as wrong. They are marked in the list of rows at the end of this page.`; };
 const RANK_NOTE = '# is the order by the decision index. Index: the model answers only the share of rows it is most sure of, and the index is its accuracy averaged over every share, from its surest answer to all rows, so a wrong answer costs most when the model was sure of it. Rank range: the places a model could hold at 95% confidence, from comparing the index of each pair of models on the rows both were scored on; a range from 1st means no model is reliably ahead of it. Hover a range to see how many models are reliably ahead or behind.';
 const VS_NOTE = 'vs: each model against the model you pick, on the rows both were scored on. Ahead or Behind means the gap in the index holds at 95% confidence; Too close means it could be noise. The numbers count the rows only this model got right, then the rows only the picked model got right. Hover for the gap and its interval.';
 /* Why a model has its rank range: the models it reliably beats, those that reliably beat it, and the rest. */
@@ -218,7 +218,7 @@ function VsPicker({route, runs, base}) {
 export function UseCaseRadar({route, runs, cases, start}) {
   const cats = B.categoryOrder().filter(k => cases.some(c => B.catKey(c) === k));
   if (cats.length < 3) return null;
-  const all = runs.map(r => [r, B.subsetMetrics(r, cases)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy);
+  const all = runs.map(r => [r, B.subsetMetrics(r, cases)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.index - a.index);
   const keyed = new Map(all.map(x => [B.keyOf(x[0]), x])), param = route.q.get('radar');
   const keys = param != null ? param.split(',') : start || all.slice(0, 3).map(([r]) => B.keyOf(r));
   const slots = SLOTS.map((_, i) => keyed.get(keys[i]) || null), slotOf = new Map(slots.flatMap((x, i) => x ? [[x[0].id, i]] : []));
@@ -240,7 +240,7 @@ export function UseCaseRadar({route, runs, cases, start}) {
           return <li key={r.id}><label className={cn('flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50', off && 'cursor-not-allowed opacity-50 hover:bg-transparent')} title={off ? `Up to ${SLOTS.length} models at a time; untick one first` : undefined}>
             <input type="checkbox" className="size-3.5 accent-foreground" checked={on} disabled={off} onChange={() => toggle(x)} data-track="radar_toggle" />
             <span className="min-w-0 flex-1 truncate"><ModelName k={B.keyOf(r)} sub={false} link={false} /></span>
-            {on && <Mark slot={at} />}<span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{pct(m.accuracy)}</span></label></li>; })}</ul>
+            {on && <Mark slot={at} />}<span className="w-12 text-right text-xs text-muted-foreground tabular-nums" title="Decision index">{idx(m.index)}</span></label></li>; })}</ul>
       </div>
     </div>
   </Section>;
@@ -341,7 +341,7 @@ function LeaderList({runs, cases}) {
   const metrics = runs.map(r => [r, B.subsetMetrics(r, cases)]), all = metrics.map(([, m]) => m), rank = B.ranks(runs, cases);
   const sorted = metrics.slice().sort(([, a], [, b]) => { const va = val(a), vb = val(b); if (va == null) return 1; if (vb == null) return -1; return dir * (va - vb) || b.index - a.index; });
   useSettle(box, key);
-  const others = m => [key === 'index' ? pct(m.accuracy) : `#${B.positionOf(m, all)}`, ...Object.entries(BY).filter(([k]) => k !== key && k !== 'index').map(([k, [, , , f]]) => `${f(m)}${k === 'cost' ? ' / 1k' : ''}`)].join(' · ');
+  const others = m => [key !== 'index' && `#${B.positionOf(m, all)}`, pct(m.accuracy), ...Object.entries(BY).filter(([k]) => k !== key && k !== 'index').map(([k, [, , , f]]) => `${f(m)}${k === 'cost' ? ' / 1k' : ''}`)].filter(Boolean).join(' · ');
   return <>
     <SegmentedControl aria-label="Sort the leaderboard" value={key} onValueChange={v => { track('ui_click', {control: 'leaderboard_sort', sort: v}); haptic(); setKey(v); }} className="mb-3">
       <SegmentedList aria-label="Sort the leaderboard" className="h-10 w-full rounded-xl">{Object.entries(BY).map(([k, [t]]) => <SegmentedOption key={k} value={k} className="rounded-[9px]">{t}</SegmentedOption>)}</SegmentedList>
@@ -399,7 +399,7 @@ function HardestRows({cases}) {
           <tr key={c.id} onClick={e => { if (!e.target.closest('a')) go(rowHref(c)); }} className="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/40">
             <td className="max-w-[360px] py-2.5 pl-5"><a href={rowHref(c)} className="line-clamp-2 font-medium hover:underline">{B.caseTitle(c)}</a></td>
             <td className="px-3 py-2.5 text-muted-foreground">{B.taskName(c.task)}</td>
-            <td className="px-3 py-2.5"><Badge variant="good">{B.goldText(c)}</Badge>{B.disputed(c) && <Badge variant="outline" className="ml-1.5 font-normal whitespace-nowrap" title="At least 9 in 10 models give the same answer and it is not the key. The index and the rank leave this row out.">Key in dispute</Badge>}</td>
+            <td className="px-3 py-2.5"><Badge variant="good">{B.goldText(c)}</Badge>{B.disputed(c) && <Badge variant="outline" className="ml-1.5 font-normal whitespace-nowrap" title="Almost every model gives the same answer and it is not the key. The index and the rank leave this row out.">Key in dispute</Badge>}</td>
             <td className="px-3 py-2.5 text-muted-foreground">{Object.entries(st.wrong).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n}× ${l === 'null' ? 'no answer' : l.replaceAll('_', ' ')}`).join(', ')}</td>
             <td className="py-2.5 pr-5 text-right"><Strip st={st} /></td>
           </tr>))}</tbody>

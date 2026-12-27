@@ -11,6 +11,7 @@ export let RUNS = [], PARTIAL = [], DATASETS = [];
 export let MODELS = {}, ORDER = [];
 let recordMap = new Map(), rowsByTask = new Map(), dsByRow = new Map(), CAT_ORDER = [], TASK_ORDER = [];
 const statCache = new Map(), metricCache = new Map(), rankCache = new Map();
+let disputedIds = new Set();
 
 export const man = () => data?.manifest || {};
 export const REPO = (document.querySelector('meta[name="repo"]')?.content || '').replace(/\/+$/, '');
@@ -336,12 +337,8 @@ export function caseStats(c) {
   }
   const st = {n, ok, wrong, picks, dots}; statCache.set(c.id, st); return st;
 }
-/* A row whose key is in dispute: at least nine in ten of ten or more models give one same answer that is not the key; docs/protocol.md. */
-const DISPUTE_SHARE = .9, DISPUTE_MODELS = 10;
-export function disputed(c) {
-  const st = caseStats(c);
-  return st.n >= DISPUTE_MODELS && Object.entries(st.wrong).some(([label, n]) => label !== 'null' && n >= DISPUTE_SHARE * st.n);
-}
+/* A row whose key is in dispute, from config/disputed_rows.json: the index and the rank leave it out, accuracy counts it. */
+export const disputed = c => disputedIds.has(c.id);
 
 /* viewer.json (viewer_format 2) packs each run's results as positional rows; see decision_bench/viewer.py. Expand
    them to the published result shape, taking question_id, type, gold and the label's text from the row's question. */
@@ -371,6 +368,7 @@ export function init(json, datasetsDoc) {
   rowsByTask = new Map(); for (const c of allCases) { if (!rowsByTask.has(c.task)) rowsByTask.set(c.task, []); rowsByTask.get(c.task).push(c); }
   recordMap = new Map((data.results || []).map(r => [`${r.run_id}:${r.case_id}`, r]));
   statCache.clear(); metricCache.clear(); rankCache.clear();
+  disputedIds = new Set(data.disputed_rows);
   const cats = man().categories ? Object.keys(man().categories) : [];
   for (const c of allCases) if (!cats.includes(catKey(c))) cats.push(catKey(c));
   CAT_ORDER = cats.filter(k => allCases.some(c => catKey(c) === k));
@@ -382,7 +380,6 @@ export function init(json, datasetsDoc) {
   const index = new Map(RUNS.map(r => [keyOf(r), subsetMetrics(r, allCases).index]));
   ORDER.sort((a, b) => (index.get(b) ?? -1) - (index.get(a) ?? -1));
   RUNS.sort(byOrder);
-  statCache.clear();  /* the order above read the row statistics; they list the models in the final order */
   /* The dev server always draws, so a stale viewer.json never hides a change to the rank method. */
   if (!import.meta.env?.DEV) seedRankViews(data.rank_views);
 }

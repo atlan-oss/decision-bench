@@ -32,6 +32,17 @@ class VendorRuns(unittest.TestCase):
             self.assertEqual(set(by_id.values()), {None})
 
 
+class DisputedRows(unittest.TestCase):
+    def test_the_site_data_lists_the_rows_whose_key_is_in_dispute(self):
+        with fixtures.repo() as root:
+            self.assertEqual(report.build()["disputed_rows"], [])
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r2": "why"}}))
+            self.assertEqual(report.build()["disputed_rows"], ["r2"])
+            self.assertEqual(json.loads((root / "site/viewer.json").read_text())["disputed_rows"], ["r2"])
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"no-such-row": "why"}}))
+            self.assertEqual(cli.main(["validate"]), 2)
+
+
 class EmptyResults(unittest.TestCase):
     def test_report_works_with_no_results(self):
         with fixtures.repo() as root:

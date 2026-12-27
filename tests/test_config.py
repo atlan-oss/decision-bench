@@ -74,6 +74,16 @@ class Config(unittest.TestCase):
         no_cache = {"input_per_mtok": 1.0, "output_per_mtok": 4.0}
         self.assertAlmostEqual(config.estimate_cost(no_cache, usage), (1000 + 400) / 1e6)
 
+    def test_a_disputed_row_must_be_a_row_of_the_corpus(self):
+        with fixtures.repo() as root:
+            cases = [{"id": "r1"}, {"id": "r2"}]
+            self.assertEqual(config.load_disputed("mini", cases), {})
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r1": "why"}, "other": {"x": "why"}}))
+            self.assertEqual(config.load_disputed("mini", cases), {"r1": "why"})
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r9": "why"}}))
+            with self.assertRaises(config.ConfigError):
+                config.load_disputed("mini", cases)
+
     def test_committed_config_is_valid(self):
         models = config.load_models()
         ids = {m["id"] for m in models}

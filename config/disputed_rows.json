@@ -1,0 +1,13 @@
+{
+  "bench-v4": {
+    "agt-4-hagrid-dev-1376-0": "60 of 62 full runs answer \"supported\"; the key says \"not_supported\".",
+    "agt-4-hagrid-dev-79-1": "57 of 62 full runs answer \"supported\"; the key says \"not_supported\".",
+    "leg-1-contractnli-543-nda-4": "62 of 62 full runs answer \"yes\"; the key says \"says_opposite\".",
+    "leg-1-contractnli-540-nda-4": "61 of 62 full runs answer \"yes\"; the key says \"says_opposite\".",
+    "doc-2-is1009a.a.dialog-act.dharshi.131": "58 of 62 full runs answer \"neither\"; the key says \"action_item\".",
+    "doc-2-is1007a.b.dialog-act.s9553330.90": "59 of 62 full runs answer \"neither\"; the key says \"decision\".",
+    "doc-2-ts3006b.d.dialog-act.dharshi.315": "62 of 62 full runs answer \"neither\"; the key says \"decision\".",
+    "doc-2-ts3007d.b.dialog-act.dharshi.67": "56 of 62 full runs answer \"neither\"; the key says \"decision\".",
+    "doc-2-ts3005c.d.dialog-act.vkaraisk.148": "61 of 62 full runs answer \"neither\"; the key says \"decision\"."
+  }
+}

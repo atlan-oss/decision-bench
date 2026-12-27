@@ -96,6 +96,7 @@ def build(include_runs=False):
               "prompt": {"version": PROMPT_VERSION, "system": SYSTEM},
               "models": models,
               "logos": config.load_logos(),
+              "disputed_rows": sorted(config.load_disputed(suite, cases)),
               "leaderboard": leaderboard(suite, manifest=manifest)["models"],
               "runs": runs,
               "results": [r for rid in records for r in records[rid]],

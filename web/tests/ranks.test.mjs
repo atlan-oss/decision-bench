@@ -139,15 +139,13 @@ test('the published board is in index order and its first model has a range from
   assert.equal(B.ranks(B.RUNS, B.allCases).get(first.id)[0], 1);
 });
 
-test('a row is in dispute when nine in ten models give one answer that is not the key', () => {
-  const out = B.allCases.filter(B.disputed);
-  assert.ok(out.length > 0 && out.length < B.allCases.length / 20, 'a few rows of the published board are in dispute');
-  for (const c of out) {
-    const st = B.caseStats(c), most = Math.max(...Object.entries(st.wrong).filter(([label]) => label !== 'null').map(([, n]) => n));
-    assert.ok(most >= .9 * st.n, `${c.id}: ${most} of ${st.n} models give one answer that is not the key`);
-  }
-  const allRight = B.allCases.find(c => B.caseStats(c).ok === B.caseStats(c).n);
-  assert.equal(B.disputed(allRight), false);
+test('the rows in dispute are the list in the site data', () => {
+  const data = JSON.parse(readFileSync(new URL('../../site/data.json', import.meta.url), 'utf8'));
+  assert.ok(data.disputed_rows.length > 0);
+  assert.deepEqual(B.allCases.filter(B.disputed).map(c => c.id).sort(), [...data.disputed_rows].sort());
+  B.init({...data, disputed_rows: undefined}, {});
+  assert.equal(B.allCases.some(B.disputed), false);
+  B.init(data, {});
 });
 
 test('rows in dispute count for accuracy and not for the index or the rank', () => {

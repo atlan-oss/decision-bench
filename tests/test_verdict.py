@@ -71,19 +71,53 @@ class Verdict(unittest.TestCase):
         self.assertEqual((out["rows"], out["differ"]), (99, 1))
         self.assertGreater(out["gap"], 0)
 
+    def test_the_rows_to_decide_are_enough_when_the_candidate_is_heading_for_worse(self):
+        def runs(copies):
+            incumbent = run(([True] * 8 + [False] * 4 + [True] * 188) * copies)
+            candidate = run(([False] * 8 + [True] * 4 + [True] * 188) * copies)
+            return verdict.compare(incumbent, candidate)
+        once = runs(1)
+        self.assertEqual((once["verdict"], once["rows_to_decide"]), ("NOT DECIDED", 404))
+        self.assertEqual((runs(2)["verdict"], runs(3)["verdict"]), ("NOT DECIDED", "WORSE"))
+
+    def test_an_image_row_that_a_model_got_without_its_image_is_left_out(self):
+        incumbent, candidate = run([True] * 100), run([True] * 100)
+        incumbent["r0"] = {"answer": "gold", "correct": True, "task": "DSN-1", "images_sent": 1}
+        candidate["r0"] = {"answer": "wrong", "correct": False, "task": "DSN-1", "images_sent": 0}
+        candidate["r1"] = {"answer": "wrong", "correct": False, "task": "DSN-1", "images_sent": 1}
+        out = verdict.compare(incumbent, candidate)
+        self.assertEqual((out["rows"], out["differ"]), (99, 1))
+
+    def test_the_rows_to_leave_out_are_not_compared(self):
+        incumbent, candidate = run([True] * 100), run([False] * 2 + [True] * 98)
+        out = verdict.compare(incumbent, candidate, leave_out={"r0"})
+        self.assertEqual((out["rows"], out["differ"]), (99, 1))
+
 
 class CompareCommand(unittest.TestCase):
     def test_the_published_board_gets_a_verdict_for_each_candidate_against_the_model_in_use(self):
         printed = io.StringIO()
         with redirect_stdout(printed):
-            code = cli.main(["compare", "--incumbent", "gemini-3.5-flash", "--candidates", "drex-max,nova-micro-v1"])
+            code = cli.main(["compare", "--incumbent", "gemini-3.5-flash", "--candidates", "drex-max, nova-micro-v1"])
         lines = printed.getvalue().splitlines()
         self.assertEqual(code, 0)
         self.assertTrue(any("drex-max" in line and "NOT WORSE" in line for line in lines), printed.getvalue())
         self.assertTrue(any("nova-micro-v1" in line and "WORSE" in line and "NOT WORSE" not in line for line in lines))
 
-    def test_an_unknown_model_is_an_error(self):
+    def test_a_partial_run_is_marked_and_shows_how_many_rows_it_was_compared_on(self):
+        printed = io.StringIO()
+        with redirect_stdout(printed):
+            cli.main(["compare", "--incumbent", "gemini-3.5-flash", "--candidates", "tev1-4b-experimental,drex-max"])
+        partial, full = (next(line for line in printed.getvalue().splitlines() if line.startswith(model))
+                         for model in ("tev1-4b-experimental", "drex-max"))
+        self.assertIn("partial or older corpus", partial)
+        self.assertNotIn("partial or older corpus", full)
+        rows = lambda line: int(line.replace("partial or older corpus", "").split()[-3])
+        self.assertLess(rows(partial), rows(full))
+
+    def test_an_unknown_model_or_a_margin_that_is_not_a_number_is_an_error(self):
         self.assertEqual(cli.main(["compare", "--incumbent", "no-such-model"]), 2)
+        self.assertEqual(cli.main(["compare", "--incumbent", "gemini-3.5-flash", "--margin", "nan"]), 2)
 
 
 if __name__ == "__main__":

@@ -10,7 +10,7 @@ const A = ({href, children}) => <a href={href} target={href.startsWith('#') ? un
 const Terms = ({items}) => <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[max-content_minmax(0,1fr)]">{items.map(([k, v]) => <div key={typeof k === 'string' ? k : v} className="contents"><dt className="font-medium text-foreground">{k}</dt><dd className="text-foreground/80 max-sm:mb-2">{v}</dd></div>)}</dl>;
 const METRICS = [
   ['Decision index', 'The rank: the accuracy of a model averaged over every share of its answers, surest first, on a scale of 0 to 100. How the rank works, above, has the steps and an example.'],
-  ['Accuracy', 'Share of rows answered as the key does; no answer counts as wrong. Shown with a Wilson 95% interval. A model that gives every answer the same probability has an index equal to its accuracy.'],
+  ['Accuracy', 'Share of rows answered as the key does; no answer counts as wrong. Shown with a Wilson 95% interval.'],
   ['Rank range', 'The places a model could hold at 95% confidence (Mogstad et al., Inference for Ranks). The index of each pair of models is compared on the rows both were scored on, with rows resampled within their task, so the range holds for these tasks. Each range is for one model: two ranges can overlap even when one model is reliably ahead of the other.'],
   ['vs and Compare', 'One pair at a time, from the same draws as the rank range: the gap in the index on the rows both models were scored on, called ahead or behind only when its 95% interval, adjusted for comparing each model with all the others, excludes zero. A pair reads the same from either model and never claims a gap that either rank range does not. Next to it, the rows only one of the two got right. Compare also asks whether the accuracy gap would hold on new tasks, with an interval that resamples whole tasks: it is wider, so a pair can be reliably apart on these tasks and still uncertain on new ones.'],
   ['Per use case, per task', 'The same, recomputed on that subset of rows.'],
@@ -44,10 +44,10 @@ function Rank() {
     <p className="mt-4 font-medium text-foreground">What to know when you read it</p>
     <ul>
       <li>Only the order of the probabilities counts, not their size.</li>
-      <li>Answers with the same probability share one accuracy. A model that gives every answer the same probability has an index equal to its accuracy.</li>
+      <li>Answers with the same probability share one accuracy.</li>
       <li>A wrong answer costs most when the model was sure of it. On about 1,000 rows, a wrong answer at position 200 costs about 0.16 points; one at position 1,000 costs less than 0.01.</li>
       <li>Good models are near 100, because they are right on almost every answer they are sure of. A model with 96% accuracy can reach at most about 99.9. Read the second decimal and the rank range, which says how many places the rows can tell apart.</li>
-      <li>A key is in dispute when at least 9 in 10 of the models scored on a row give the same answer and it is not the key. The key may be wrong, and the model most sure of the common answer would lose the most. The index, the rank range and the pair verdicts leave these rows out{out > 0 && <> ({num(out)} now)</>}; accuracy still counts them as wrong. The rule needs at least ten models.</li>
+      <li>A key is in dispute when almost every model gives the same answer on a row and it is not the key. The key may be wrong, and the model most sure of the common answer would lose the most. The index, the rank range and the pair verdicts leave these rows out{out > 0 && <> ({num(out)} now)</>}; accuracy still counts them as wrong. The rows are a fixed list in the repository, <code>config/disputed_rows.json</code>, with the reason for each row. A new model does not change the list; a change to it is a reviewed change.</li>
     </ul>
   </>;
 }
