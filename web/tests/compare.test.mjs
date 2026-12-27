@@ -20,10 +20,10 @@ test('with no usable pick the page opens on the top two models', () => {
   assert.deepEqual(B.pickKeys(new URLSearchParams('m=c'), ['a', 'b', 'c']), ['c', 'a']);
 });
 
-test('a split row is one where the models disagree, and it matches the pair verdict', () => {
+test('a split row is one where the models disagree, and without the rows in dispute it matches the pair verdict', () => {
   const [a, b] = B.RUNS, rows = B.splits([a, b], B.allCases), g = B.pairGap(B.RUNS, B.allCases, a.id, b.id);
-  const split = rows.filter(r => r.kind === 'split');
-  assert.equal(rows.length, g.rows);
+  const ranked = rows.filter(r => !B.disputed(r.c)), split = ranked.filter(r => r.kind === 'split');
+  assert.equal(ranked.length, g.rows);
   assert.equal(split.filter(r => r.oks[0]).length, g.wins);
   assert.equal(split.filter(r => r.oks[1]).length, g.losses);
   for (const r of rows) assert.equal(r.kind, r.oks.every(Boolean) ? 'right' : r.oks.some(Boolean) ? 'split' : 'wrong');

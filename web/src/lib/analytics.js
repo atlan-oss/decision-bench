@@ -1,7 +1,7 @@
 import * as B from './bench.js';
 
 const pages = ['home', 'tasks', 'task', 'row', 'models', 'model', 'compare', 'data', 'methodology', 'review'];
-const sections = ['what', 'rows', 'sees', 'metrics', 'verdict', 'limits', 'submit'];
+const sections = ['what', 'rows', 'sees', 'rank', 'metrics', 'verdict', 'limits', 'submit'];
 let current, previousFilters;
 
 // Only public catalog identifiers enter payloads. Never copy URL queries, titles or DOM text.

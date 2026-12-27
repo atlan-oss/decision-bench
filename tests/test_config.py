@@ -14,7 +14,7 @@ class Config(unittest.TestCase):
         good = dict(fixtures.MODELS["models"][0])
         bad = [dict(good, id="Has Space"), dict(good, provider="litellm"), dict(good, model="https://host/v1"),
                dict(good, base_url="https://host"), dict(good, request={"api_base": "x"}),
-               dict(good, request={"response_format": "xml"}),
+               dict(good, request={"response_format": "xml"}), dict(good, vendor_run="trust me"),
                dict(good, pricing={"input_per_mtok": -1, "output_per_mtok": 1, "source_url": "https://e.com"}),
                dict(good, pricing={"input_per_mtok": 1, "output_per_mtok": 1, "source_url": "http://e.com"})]
         with fixtures.repo() as root:
@@ -29,6 +29,13 @@ class Config(unittest.TestCase):
             self.assertEqual(config.get_model("fake-model")["model"], "fake/model-1")
             with self.assertRaises(config.ConfigError):
                 config.get_model("missing")
+
+    def test_a_vendor_run_names_how_the_maintainers_reproduced_it(self):
+        good = dict(fixtures.MODELS["models"][0])
+        with fixtures.repo() as root:
+            for how in config.VENDOR_RUNS:
+                self.write(root, [dict(good, vendor_run=how)])
+                self.assertEqual(config.load_models()[0]["vendor_run"], how)
 
     def test_image_limits_are_positive_ordered_sides(self):
         decisions = {"id": "decider", "label": "Decider", "vendor": "Test", "provider": "openrouter-decisions",
@@ -66,6 +73,16 @@ class Config(unittest.TestCase):
         self.assertIsNone(config.estimate_cost(None, usage))
         no_cache = {"input_per_mtok": 1.0, "output_per_mtok": 4.0}
         self.assertAlmostEqual(config.estimate_cost(no_cache, usage), (1000 + 400) / 1e6)
+
+    def test_a_disputed_row_must_be_a_row_of_the_corpus(self):
+        with fixtures.repo() as root:
+            cases = [{"id": "r1"}, {"id": "r2"}]
+            self.assertEqual(config.load_disputed("mini", cases), {})
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r1": "why"}, "other": {"x": "why"}}))
+            self.assertEqual(config.load_disputed("mini", cases), {"r1": "why"})
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r9": "why"}}))
+            with self.assertRaises(config.ConfigError):
+                config.load_disputed("mini", cases)
 
     def test_committed_config_is_valid(self):
         models = config.load_models()

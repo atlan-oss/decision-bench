@@ -33,7 +33,8 @@ REQUEST_KEYS = {
     "codex-cli": {"reasoning_effort"},
 }
 MODEL_KEYS = {"id", "label", "short_label", "vendor", "provider", "model", "color", "request", "pricing", "notes",
-              "vision"}
+              "vision", "vendor_run"}
+VENDOR_RUNS = ("reproduced-from-weights", "reproduced-at-endpoint")
 PRICING_KEYS = {"input_per_mtok", "image_input_per_mtok", "cached_input_per_mtok", "output_per_mtok", "source_url", "as_of", "note"}
 
 
@@ -94,6 +95,8 @@ def _check_model(m):
         raise ConfigError(f"{where}: revision must be a full 40-character Hub commit id")
     if "vision" in m and not isinstance(m["vision"], bool):
         raise ConfigError(f"{where}: vision must be true or false")
+    if "vendor_run" in m and m["vendor_run"] not in VENDOR_RUNS:
+        raise ConfigError(f"{where}: vendor_run must be one of {', '.join(VENDOR_RUNS)}")
     pricing = m.get("pricing")
     if pricing is not None:
         if set(pricing) - PRICING_KEYS:
@@ -122,6 +125,16 @@ def load_models():
     for m in models:
         _check_model(m)
     return models
+
+
+def load_disputed(suite, cases):
+    """Row id to the reason its key is in dispute, for one suite; the site and compare leave these rows out of verdicts."""
+    path = corpus.ROOT / "config/disputed_rows.json"
+    rows = json.loads(path.read_text(encoding="utf-8")).get(suite, {}) if path.exists() else {}
+    unknown = sorted(set(rows) - {c["id"] for c in cases})
+    if unknown:
+        raise ConfigError(f"config/disputed_rows.json {suite}: not rows of the corpus: {', '.join(unknown)}")
+    return rows
 
 
 def load_logos():

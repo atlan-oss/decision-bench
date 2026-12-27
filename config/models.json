@@ -530,6 +530,7 @@
     },
     {
       "id": "quyet-1.2-large",
+      "vendor_run": "reproduced-from-weights",
       "label": "Quyet 1.2 Large",
       "short_label": "Quyet 1.2 Large",
       "vendor": "Quyet",
@@ -542,6 +543,7 @@
     },
     {
       "id": "drex-max",
+      "vendor_run": "reproduced-at-endpoint",
       "label": "Drex Max",
       "short_label": "Drex Max",
       "vendor": "Nace",
@@ -577,6 +579,7 @@
     },
     {
       "id": "amos-1-large",
+      "vendor_run": "reproduced-at-endpoint",
       "label": "Amos 1 large",
       "short_label": "Amos large",
       "vendor": "Amos",
@@ -599,6 +602,7 @@
     },
     {
       "id": "sieve-31b-v3",
+      "vendor_run": "reproduced-from-weights",
       "label": "Sieve-31B-v3",
       "short_label": "Sieve 31B",
       "vendor": "Sthanika AI",
@@ -611,6 +615,7 @@
     },
     {
       "id": "bielik-one-4b-r1",
+      "vendor_run": "reproduced-from-weights",
       "label": "Bielik One 4B r1",
       "short_label": "Bielik One 4B",
       "vendor": "SpeakLeash",
@@ -1137,6 +1142,7 @@
     },
     {
       "id": "sieve-31b-v4",
+      "vendor_run": "reproduced-from-weights",
       "label": "Sieve-31B-v4",
       "short_label": "Sieve 31B v4",
       "vendor": "Sthanika AI",

@@ -1,7 +1,9 @@
 /* Number and text formatting shared by every page. */
 export const pct = v => v == null ? '—' : `${(v * 100).toFixed(1)}%`;
 export const pct0 = v => v == null ? '—' : `${Math.round(v * 100)}%`;
-export const pp = v => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)}`;
+export const pp = (v, digits = 1) => `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(digits)}`;
+/* The decision index on its 0 to 100 scale; two decimals, because the best models are close together. */
+export const idx = v => v == null ? '—' : (v * 100).toFixed(2);
 export const num = v => v == null ? '—' : Number(v).toLocaleString('en-US', {maximumFractionDigits: 2});
 export const metric = v => v == null ? '—' : Number(v).toFixed(3);
 export const ms = v => v == null ? '—' : v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 1 : 2)} s` : `${v.toFixed(0)} ms`;

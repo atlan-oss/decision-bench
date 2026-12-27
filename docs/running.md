@@ -154,6 +154,10 @@ model something else (for example `google/gemini-3.5-flash` on OpenRouter). Pass
 different name without editing the config; it is recorded in the run. To add a model, add an entry and open a pull
 request.
 
+`"vendor_run"` is optional and only for a published result that the vendor ran: `"reproduced-from-weights"` when the
+maintainers reproduced it from the public weights, `"reproduced-at-endpoint"` when they reproduced it at the vendor's
+endpoint. Leave it out for a result the maintainers ran. The leaderboard shows it next to the model.
+
 Vendor logos live in the `logos` map at the end of `config/models.json`, keyed by the exact `vendor` name:
 `"Google": "google.com"` shows `site/assets/logos/google.com.png`, a square PNG. `validate` fails until every vendor
 with published results has an entry and its PNG exists.
@@ -228,6 +232,26 @@ python3 -m decision_bench serve                   # http://127.0.0.1:8765
 `site/` once with `make site` (`npm ci --prefix web && npm run build --prefix web`), and after `report` `site/` is a
 complete static site. For live editing, `npm run dev --prefix web` serves the viewer with hot reload at
 http://localhost:5173, reading the data in `site/`.
+
+## Compare a candidate with the model in use
+
+```sh
+python3 -m decision_bench compare --incumbent gemini-3.5-flash                       # every other published model
+python3 -m decision_bench compare --incumbent gemini-3.5-flash --candidates drex-max --margin 2
+```
+
+`compare` gives each candidate one verdict against the model in use, from the published results. The gap is the
+candidate's errors per 100 decisions less the incumbent's, with one-sided 95% bounds. BETTER: the upper bound is below
+zero. NOT WORSE: the upper bound is below the margin, the loss you accept (default 3 points). WORSE: the lower bound is
+above zero. NOT DECIDED: none of these, and the note says about how many rows can decide it. `labels` is the number of
+rows where the two models give different answers: rows with the same answer add nothing to the gap, so only those rows
+need a trusted label. On the published board the public answer key stands in for those labels.
+
+`rows` is the number of rows compared: the rows both models were scored on, without the rows in
+`config/disputed_rows.json` and without an image row that one of the two got without its image. A run that is partial
+or on an older corpus is marked, and its verdict holds only for the rows it has. This verdict is not the pair verdict on
+the site. The site compares the decision index of two models and corrects for all the pairs on the board; `compare`
+compares error rates against one model, with a margin.
 
 ## Tests and checks
 

@@ -117,12 +117,13 @@ Every value in `scores.json` can be recomputed from `predictions.jsonl` and the 
 
 ### `leaderboard.json` and `leaderboard.md`
 
-`results/<suite>/leaderboard.json` lists every published model, sorted by accuracy:
+`results/<suite>/leaderboard.json` lists every published model, sorted by `index`, the decision index from 0 to 1
+(see [protocol.md](protocol.md)):
 
 ```json
 {"schema_version": 1, "suite": "bench-v4", "corpus_version": "1.0", "corpus_sha256": "…", "note": "…",
  "models": [{"model_id": "…", "label": "…", "vendor": "…", "provider": "…", "api_model": "…",
-             "accuracy": 0.780, "wilson95": [0.734, 0.820], "correct": 280, "rows": 359, "errors": 2,
+             "index": 0.912, "accuracy": 0.780, "wilson95": [0.734, 0.820], "correct": 280, "rows": 359, "errors": 2,
              "cost_usd": 0.19, "cost_coverage": 1.0, "cost_per_1000_rows_usd": 0.49, "latency_p50_ms": 1840,
              "corpus_current": true, "full_coverage": true, "completed_at": "…"}]}
 ```

@@ -3,7 +3,7 @@ import {track} from '@/lib/analytics';
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import {ArrowDownIcon, ArrowUpIcon, ChevronDownIcon} from 'lucide-react';
 import * as B from '@/lib/bench';
-import {pct, pct0, pp, ms, money, compact, num, metric, plural, secs, ciText} from '@/lib/format';
+import {pct, pct0, pp, idx, ms, money, compact, num, metric, plural, secs, ciText} from '@/lib/format';
 import {href, withQ, rowHref, taskHref, catHref, modelHref, go} from '@/lib/route';
 import {haptic, reducedMotion, usePhone} from '@/lib/device';
 import {tip} from '@/components/tip';
@@ -166,6 +166,7 @@ function Banner({route}) {
             <p className="mb-4 font-mono text-[11px] tracking-[.08em] text-muted-foreground uppercase md:mb-5"><span className="max-md:hidden">Decision Bench · </span>{B.man().version} · real records, open licences</p>
             <h1 className="max-w-[16ch] font-pixel text-4xl leading-[1.02] uppercase sm:text-5xl lg:text-[52px]">Can a small model make <em className="text-brand not-italic">this decision</em> for you?</h1>
             <p className="mt-5 max-w-[48ch] text-base leading-relaxed text-foreground/75">Route a ticket, spot an injection, check a contract: real records from <Link href="/data">open datasets</Link>, each answered by its source, never by a model.</p>
+            <p className="mt-3 max-w-[48ch] text-sm leading-relaxed text-muted-foreground">Models are ranked by the decision index: a model scores high when it is right where it is sure. <Link href="/methodology/rank">How the rank works</Link></p>
             <dl className="mt-7 flex gap-y-4 divide-x sm:mt-8 sm:flex-wrap">
               {stat('rows', num(rows), imgs ? `${num(imgs)} with images` : '')}{stat('tasks', B.taskOrder().length)}{stat(models ? 'models' : 'configured', models || configured)}{stat('datasets', B.DATASETS.length)}
             </dl>
@@ -181,9 +182,13 @@ function Banner({route}) {
 const SHORT_CAT = {'AI agents': 'Agents', 'Customer support': 'Support', 'Product management': 'Product'};
 const shortCat = name => { const n = name.split(' & ')[0]; return SHORT_CAT[n] || n; };
 const ASC = ['latency', 'cost', 'tokens', 'ece', 'brier', 'errors'];
+const VENDOR_RUN = {'reproduced-from-weights': 'The vendor made the published run. The maintainers reproduced it from the public weights.', 'reproduced-at-endpoint': "The vendor made the published run. The maintainers reproduced it at the vendor's endpoint."};
+const VENDOR_RUN_NOTE = 'Vendor run: the vendor made the published run and the maintainers reproduced it, from the public weights or at the vendor\'s endpoint; hover the mark to see which.';
+const INDEX_TIP = 'Decision index, 0 to 100. The model answers only the share of rows it is most sure of; the index is its accuracy averaged over every share, from its surest answer to all rows. A wrong answer costs most when the model was sure of it. Rows whose key is in dispute are left out.';
+const disputeNote = cases => { const n = cases.filter(B.disputed).length; return n > 0 && `${plural(n, 'row')} left out of the index and the rank: on each, almost every model gives the same answer and it is not the key, so the key is in dispute. The list of these rows is fixed in the repository. Accuracy still counts them as wrong. They are marked in the list of rows at the end of this page.`; };
+const RANK_NOTE = '# is the order by the decision index. Index: the model answers only the share of rows it is most sure of, and the index is its accuracy averaged over every share, from its surest answer to all rows, so a wrong answer costs most when the model was sure of it. Rank range: the places a model could hold at 95% confidence, from comparing the index of each pair of models on the rows both were scored on; a range from 1st means no model is reliably ahead of it. Hover a range to see how many models are reliably ahead or behind.';
+const VS_NOTE = 'vs: each model against the model you pick, on the rows both were scored on. Ahead or Behind means the gap in the index holds at 95% confidence; Too close means it could be noise. The numbers count the rows only this model got right, then the rows only the picked model got right. Hover for the gap and its interval.';
 /* Why a model has its rank range: the models it reliably beats, those that reliably beat it, and the rest. */
-const RANK_NOTE = '# is the order by accuracy. Rank range: the places a model could hold at 95% confidence, from comparing each pair of models on the rows both were scored on; a range from 1st means no model is reliably ahead of it. Hover a range to see how many models are reliably ahead or behind.';
-const VS_NOTE = 'vs: each model against the model you pick, on the rows both were scored on. Ahead or Behind means the accuracy gap holds at 95% confidence; Too close means it could be noise. The numbers count the rows only this model got right, then the rows only the picked model got right. Hover for the gap and its interval.';
 const rangeTip = (name, [best, worst], n) => tip(name, [['Rank range', B.rankText([best, worst])], ['Reliably better than', plural(n - worst, 'model')], ['Reliably worse than', plural(best - 1, 'model')], ['Too close to call', plural(worst - best, 'model')]]);
 /* The reference row's tint: stronger than the hover tint, and solid so the sticky Model cell carries it too. */
 const BASE_BG = {background: 'color-mix(in oklab, var(--foreground) 8%, var(--card))'};
@@ -192,7 +197,7 @@ function VsCell({r, base, g, n}) {
   if (r.id === base.id) return <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground">Reference</td>;
   if (!g) return <td className="px-3 py-2.5"><Dash /></td>;
   const {word, long, tone} = B.CALLS[g.call];
-  return <td className="px-3 py-2.5 whitespace-nowrap tabular-nums" data-tip={tip(`${B.runName(r)} vs ${B.runName(base)}`, [['Verdict', long], ['Only this model right', plural(g.wins, 'row')], [`Only ${B.ident(base).short} right`, plural(g.losses, 'row')], ['Accuracy gap', `${pp(g.gap)} pp`], ['95% interval', g.lo == null ? 'too few rows to estimate' : `${pp(g.lo)} to ${pp(g.hi)} pp`], ['Rows compared', num(g.rows)], ['Adjusted for', `comparing with ${plural(n - 1, 'model')}`]])}>
+  return <td className="px-3 py-2.5 whitespace-nowrap tabular-nums" data-tip={tip(`${B.runName(r)} vs ${B.runName(base)}`, [['Verdict', long], ['Only this model right', plural(g.wins, 'row')], [`Only ${B.ident(base).short} right`, plural(g.losses, 'row')], ['Index gap', pp(g.gap, 2)], ['95% interval', g.lo == null ? 'too few rows to estimate' : `${pp(g.lo, 2)} to ${pp(g.hi, 2)}`], ['Rows compared', num(g.rows)], ['Adjusted for', `comparing with ${plural(n - 1, 'model')}`]])}>
     <span className={tone}>{word}</span> <span className="text-xs text-muted-foreground">· {num(g.wins)}–{num(g.losses)}</span></td>;
 }
 /* The column header picks the reference model. With no pick it is the top model of the view; a pick stays in the URL,
@@ -213,7 +218,7 @@ function VsPicker({route, runs, base}) {
 export function UseCaseRadar({route, runs, cases, start}) {
   const cats = B.categoryOrder().filter(k => cases.some(c => B.catKey(c) === k));
   if (cats.length < 3) return null;
-  const all = runs.map(r => [r, B.subsetMetrics(r, cases)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.accuracy - a.accuracy);
+  const all = runs.map(r => [r, B.subsetMetrics(r, cases)]).filter(([, m]) => m.questions).sort(([, a], [, b]) => b.index - a.index);
   const keyed = new Map(all.map(x => [B.keyOf(x[0]), x])), param = route.q.get('radar');
   const keys = param != null ? param.split(',') : start || all.slice(0, 3).map(([r]) => B.keyOf(r));
   const slots = SLOTS.map((_, i) => keyed.get(keys[i]) || null), slotOf = new Map(slots.flatMap((x, i) => x ? [[x[0].id, i]] : []));
@@ -235,15 +240,15 @@ export function UseCaseRadar({route, runs, cases, start}) {
           return <li key={r.id}><label className={cn('flex cursor-pointer items-center gap-2.5 rounded-md px-3 py-1.5 text-sm hover:bg-muted/50', off && 'cursor-not-allowed opacity-50 hover:bg-transparent')} title={off ? `Up to ${SLOTS.length} models at a time; untick one first` : undefined}>
             <input type="checkbox" className="size-3.5 accent-foreground" checked={on} disabled={off} onChange={() => toggle(x)} data-track="radar_toggle" />
             <span className="min-w-0 flex-1 truncate"><ModelName k={B.keyOf(r)} sub={false} link={false} /></span>
-            {on && <Mark slot={at} />}<span className="w-12 text-right text-xs text-muted-foreground tabular-nums">{pct(m.accuracy)}</span></label></li>; })}</ul>
+            {on && <Mark slot={at} />}<span className="w-12 text-right text-xs text-muted-foreground tabular-nums" title="Decision index">{idx(m.index)}</span></label></li>; })}</ul>
       </div>
     </div>
   </Section>;
 }
 /* Holds the extra-columns toggle so flipping it re-renders only the table, not the charts below. */
 function LeaderboardSection({route, runs, cases}) {
-  const [more, setMore] = useState(false), cat = route.q.get('category') || '';
-  const toggle = <Button variant="ghost" size="sm" className="text-muted-foreground max-md:hidden" title="Tokens, macro F1, calibration and errors" aria-expanded={more} data-track="leaderboard_columns" onClick={() => setMore(v => !v)}>{more ? 'Fewer columns' : 'More columns'}<ChevronDownIcon className={cn('size-3.5 transition-transform', more && 'rotate-180')} /></Button>;
+  const [more, setMore] = useState(() => route.q.has('vs')), cat = route.q.get('category') || '';
+  const toggle = <Button variant="ghost" size="sm" className="text-muted-foreground max-md:hidden" title="Each model against one you pick, tokens, macro F1, calibration and errors" aria-expanded={more} data-track="leaderboard_columns" onClick={() => setMore(v => !v)}>{more ? 'Fewer columns' : 'More columns'}<ChevronDownIcon className={cn('size-3.5 transition-transform', more && 'rotate-180')} /></Button>;
   const scope = `${cat ? `${B.catInfo(cat).name} rows` : 'All rows'}${route.q.get('modality') ? ` · ${route.q.get('modality')} inputs` : ''}`;
   return <Section id="leaderboard" title="Leaderboard" actions={toggle} description={<><span className="max-md:hidden">{scope}. Click a column to re-sort.</span><span className="md:hidden">{scope} · {plural(cases.length, 'row')} in {new Set(cases.map(c => c.task)).size} tasks.</span></>} className="mt-6 md:mt-8">
     <div className="md:hidden"><LeaderList runs={runs} cases={cases} /></div>
@@ -251,16 +256,16 @@ function LeaderboardSection({route, runs, cases}) {
   </Section>;
 }
 function Leaderboard({route, runs, cases, more}) {
-  const [sort, setSort] = useState({key: 'accuracy', dir: 'desc'});
+  const [sort, setSort] = useState({key: 'index', dir: 'desc'});
   const cat = route.q.get('category') || '', cols = cat ? B.taskOrder().filter(t => cases.some(c => c.task === t)) : B.categoryOrder().filter(k => cases.some(c => B.catKey(c) === k));
   const colCases = k => cases.filter(c => (cat ? c.task : B.catKey(c)) === k), colName = k => cat ? B.taskName(k) : B.catInfo(k).name, colHref = k => cat ? taskHref(k) : catHref(k);
   const tasks = [...new Set(cases.map(c => c.task))];
   const metrics = runs.map(r => [r, B.subsetMetrics(r, cases)]), all = metrics.map(([, m]) => m), rank = B.ranks(runs, cases);
   const los = metrics.flatMap(([, m]) => m.wilson || []), [d0] = los.length ? zoomDomain(los, .1) : [0], cx = v => (v - d0) / (1 - d0 || 1) * 56;
-  const value = (m, key, r) => key.startsWith('col:') ? B.subsetMetrics(r, colCases(key.slice(4))).accuracy : {accuracy: m.accuracy, latency: m.latency.p50, cost: m.costPer1k, tokens: m.tokensIn == null ? null : m.tokensIn + (m.tokensOut || 0), ece: m.ece, brier: m.brier, macro: B.macroF1(r, tasks), errors: m.errors}[key];
+  const value = (m, key, r) => key.startsWith('col:') ? B.subsetMetrics(r, colCases(key.slice(4))).accuracy : {index: m.index, accuracy: m.accuracy, latency: m.latency.p50, cost: m.costPer1k, tokens: m.tokensIn == null ? null : m.tokensIn + (m.tokensOut || 0), ece: m.ece, brier: m.brier, macro: B.macroF1(r, tasks), errors: m.errors}[key];
   const sorted = metrics.slice().sort(([ra, a], [rb, b]) => { const va = value(a, sort.key, ra), vb = value(b, sort.key, rb); if (va == null) return 1; if (vb == null) return -1; return sort.dir === 'asc' ? va - vb : vb - va; });
-  const byAccuracy = metrics.filter(([r]) => rank.has(r.id)).sort(([, a], [, b]) => b.accuracy - a.accuracy).map(([r]) => r), top = byAccuracy[0];
-  const base = byAccuracy.find(r => B.keyOf(r) === route.q.get('vs')) || top, gaps = base ? B.versus(runs, cases, base.id) : new Map();
+  const byIndex = metrics.filter(([r]) => rank.has(r.id)).sort(([, a], [, b]) => b.index - a.index).map(([r]) => r), top = byIndex[0];
+  const base = byIndex.find(r => B.keyOf(r) === route.q.get('vs')) || top, gaps = base ? B.versus(runs, cases, base.id) : new Map();
   const Th = ({k, children, className, title}) => (
     <th title={title} className={cn('h-10 px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground first:pl-5 last:pr-5', className)}>
       {k ? <button type="button" data-track={`sort_${k}`} onClick={() => setSort(s => s.key === k ? {key: k, dir: s.dir === 'desc' ? 'asc' : 'desc'} : {key: k, dir: ASC.includes(k) ? 'asc' : 'desc'})} className={cn('inline-flex cursor-pointer items-center gap-1 hover:text-foreground', sort.key === k && 'text-foreground')}>
@@ -273,10 +278,11 @@ function Leaderboard({route, runs, cases, more}) {
       <TableScroll label="Leaderboard table">
         <table className="w-full text-sm">
           <thead><tr className="border-b text-left align-bottom [&>th]:py-2">
-            <Th title="Order by accuracy" className="w-10">#</Th><Th className="sticky left-0 z-[1] bg-card">Model</Th>
+            <Th title="Order by the decision index" className="w-10">#</Th><Th className="sticky left-0 z-[1] bg-card">Model</Th>
+            <Th k="index" title={INDEX_TIP}>Index</Th>
             <Th k="accuracy" title="Share of rows answered as the key does, with its Wilson 95% interval">Accuracy</Th>
             <Th title="Places the model could hold at 95% confidence: best is 1 + the models reliably ahead, worst is the number of models minus those reliably behind">Rank range</Th>
-            {base && <Th className="w-48 max-w-48 min-w-48" title={`Each model against ${B.runName(base)}, on the rows both were scored on: Ahead, Behind or Too close at 95% confidence, then the rows only this model got right – the rows only ${B.ident(base).short} got right. Pick another model here.`}><VsPicker route={route} runs={byAccuracy} base={base} /></Th>}
+            {more && base && <Th className="w-48 max-w-48 min-w-48" title={`Each model's index against that of ${B.runName(base)}, on the rows both were scored on: Ahead, Behind or Too close at 95% confidence, then the rows only this model got right – the rows only ${B.ident(base).short} got right. Pick another model here.`}><VsPicker route={route} runs={byIndex} base={base} /></Th>}
             {cols.map(k => <Th key={k} k={`col:${k}`} className={cn('px-1.5 text-right', cat && 'text-xs leading-tight whitespace-normal [&_button]:max-w-[84px] [&_button]:text-right')} title={`${colName(k)}: accuracy on ${colCases(k).length} rows`}>{cat ? colName(k) : shortCat(colName(k))}</Th>)}
             <Th k="latency" className="text-right" title="Median wall-clock time per row">Latency</Th>
             <Th k="cost" className="text-right" title="Cost per 1,000 rows: provider-reported, else estimated from list prices">$ / 1k</Th>
@@ -284,19 +290,20 @@ function Leaderboard({route, runs, cases, more}) {
           </tr></thead>
           <tbody>
             {sorted.map(([r, m]) => { const ci = m.wilson, tp = m.tokensIn == null ? null : m.tokensIn + (m.tokensOut || 0);
-              const isBase = r.id === base?.id;
+              const isBase = more && r.id === base?.id;
               return <tr key={r.id} className="border-b transition-colors last:border-0 hover:bg-muted/40" style={isBase ? BASE_BG : undefined}>
                 <td className="py-2.5 pl-5 text-muted-foreground tabular-nums">{B.positionOf(m, all) ?? '—'}</td>
                 {/* Stays put while the use-case columns scroll sideways on narrower screens. */}
-                <td className="sticky left-0 z-[1] bg-card px-3 py-2.5 max-xl:shadow-[1px_0_0_var(--border)]" style={isBase ? BASE_BG : undefined}><span className="inline-flex items-center gap-1"><ModelName k={B.keyOf(r)} />{m.excluded > 0 && <sup className="text-[10px] text-muted-foreground" title={`${m.excluded} image-only cases excluded; ${m.questions} scored. Image required but not sent.`}>**</sup>}</span></td>
+                <td className="sticky left-0 z-[1] bg-card px-3 py-2.5 max-xl:shadow-[1px_0_0_var(--border)]" style={isBase ? BASE_BG : undefined}><span className="inline-flex items-center gap-1"><ModelName k={B.keyOf(r)} />{B.ident(r).vendorRun && <Badge variant="outline" className="ml-1 text-[11px] font-normal whitespace-nowrap" title={VENDOR_RUN[B.ident(r).vendorRun]}>Vendor run</Badge>}{m.excluded > 0 && <sup className="text-[10px] text-muted-foreground" title={`${m.excluded} image-only cases excluded; ${m.questions} scored. Image required but not sent.`}>**</sup>}</span></td>
+                <td className="px-3 py-2.5 font-semibold tabular-nums" data-tip={tip(B.runName(r), [['Decision index', idx(m.index)], ['Accuracy on all its rows', pct(m.accuracy)]])}>{idx(m.index)}</td>
                 <td className="px-3 py-2.5" data-tip={tip(B.runName(r), [['Accuracy', pct(m.accuracy)], ['95% interval', ciText(ci)], ['Correct', `${m.correct}/${m.questions}`]])}>
                   <span className="flex items-center gap-3 whitespace-nowrap">
-                    <span className="w-12 font-semibold tabular-nums">{pct(m.accuracy)}</span>
+                    <span className="w-12 tabular-nums">{pct(m.accuracy)}</span>
                     {ci && <span className="relative inline-block h-2.5 w-14 shrink-0" aria-hidden="true"><i className="absolute inset-x-0 top-[4.5px] h-px bg-border" /><i className="absolute top-[3px] h-1 rounded-full bg-foreground/20" style={{left: cx(ci[0]), width: Math.max(2, cx(ci[1]) - cx(ci[0]))}} /><b className="absolute top-px h-2 w-[3px] -translate-x-1/2 rounded-[1px]" style={{left: cx(m.accuracy), background: B.runColor(r)}} /></span>}
                   </span>
                 </td>
                 <td className="px-3 py-2.5 whitespace-nowrap text-muted-foreground tabular-nums" data-tip={rank.has(r.id) ? rangeTip(B.runName(r), rank.get(r.id), rank.size) : undefined}>{B.rankText(rank.get(r.id))}</td>
-                {base && <VsCell r={r} base={base} g={gaps.get(r.id)} n={rank.size} />}
+                {more && base && <VsCell r={r} base={base} g={gaps.get(r.id)} n={rank.size} />}
                 {cols.map(k => { const s = B.subsetMetrics(r, colCases(k)); return <td key={k} className="px-1.5 py-2.5 text-right text-foreground/80 tabular-nums" data-tip={s.questions ? tip(`${B.runName(r)} · ${colName(k)}`, [['Accuracy', pct(s.accuracy)], ['95% interval', ciText(s.wilson)], ['Correct', `${s.correct}/${s.questions}`]]) : undefined}>{s.questions ? pct0(s.accuracy) : s.excluded ? <span title="Not evaluated: image required, but no image was sent.">N/E</span> : <Dash />}</td>; })}
                 <td className="px-3 py-2.5 text-right whitespace-nowrap tabular-nums">{ms(m.latency.p50)}</td>
                 <td className={cn('px-3 py-2.5 text-right whitespace-nowrap tabular-nums', !more && 'pr-5')}>{money(m.costPer1k)}{m.costCoverage != null && m.costCoverage < 1 && <sup className="text-warn" title={`Cost known for ${pct(m.costCoverage)} of rows`}>*</sup>}</td>
@@ -308,7 +315,9 @@ function Leaderboard({route, runs, cases, more}) {
     </div>
     <Notes items={[
       RANK_NOTE,
-      base && VS_NOTE,
+      disputeNote(cases),
+      more && base && VS_NOTE,
+      runs.some(r => B.ident(r).vendorRun) && VENDOR_RUN_NOTE,
       B.allCases.some(c => B.isImageTask(c.task)) && '** Image-only cases excluded when the image was not sent. N/E = not evaluated.',
       partial && '* Cost known for part of the rows.',
       B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => `${B.ident(r).short} (${num(r.metrics.cases)} of ${num(B.allCases.length)} rows)`).join(', ')}.`,
@@ -326,29 +335,25 @@ function useSettle(ref, key) {
     at.current = next;
   }, [ref, key]);
 }
-const BY = {accuracy: ['Most accurate', m => m.accuracy, -1, m => pct(m.accuracy)], latency: ['Fastest', m => m.latency.p50, 1, m => ms(m.latency.p50)], cost: ['Cheapest', m => m.costPer1k, 1, m => money(m.costPer1k)]};
+const BY = {index: ['Top ranked', m => m.index, -1, m => idx(m.index)], latency: ['Fastest', m => m.latency.p50, 1, m => ms(m.latency.p50)], cost: ['Cheapest', m => m.costPer1k, 1, m => money(m.costPer1k)]};
 function LeaderList({runs, cases}) {
-  const [key, setKey] = useState('accuracy'), box = useRef(null), [, val, dir, show] = BY[key];
+  const [key, setKey] = useState('index'), box = useRef(null), [, val, dir, show] = BY[key];
   const metrics = runs.map(r => [r, B.subsetMetrics(r, cases)]), all = metrics.map(([, m]) => m), rank = B.ranks(runs, cases);
-  const sorted = metrics.slice().sort(([, a], [, b]) => { const va = val(a), vb = val(b); if (va == null) return 1; if (vb == null) return -1; return dir * (va - vb) || b.accuracy - a.accuracy; });
-  const los = metrics.flatMap(([, m]) => m.wilson || []), [d0] = los.length ? zoomDomain(los, .1) : [0], cx = v => `${(v - d0) / (1 - d0 || 1) * 100}%`;
+  const sorted = metrics.slice().sort(([, a], [, b]) => { const va = val(a), vb = val(b); if (va == null) return 1; if (vb == null) return -1; return dir * (va - vb) || b.index - a.index; });
   useSettle(box, key);
-  const others = m => Object.entries(BY).filter(([k]) => k !== key).map(([k, [, , , f]]) => `${f(m)}${k === 'cost' ? ' / 1k' : ''}`).join(' · ');
+  const others = m => [key !== 'index' && `#${B.positionOf(m, all)}`, pct(m.accuracy), ...Object.entries(BY).filter(([k]) => k !== key && k !== 'index').map(([k, [, , , f]]) => `${f(m)}${k === 'cost' ? ' / 1k' : ''}`)].filter(Boolean).join(' · ');
   return <>
     <SegmentedControl aria-label="Sort the leaderboard" value={key} onValueChange={v => { track('ui_click', {control: 'leaderboard_sort', sort: v}); haptic(); setKey(v); }} className="mb-3">
       <SegmentedList aria-label="Sort the leaderboard" className="h-10 w-full rounded-xl">{Object.entries(BY).map(([k, [t]]) => <SegmentedOption key={k} value={k} className="rounded-[9px]">{t}</SegmentedOption>)}</SegmentedList>
     </SegmentedControl>
     <div ref={box}><List>
-      {sorted.map(([r, m], i) => { const k = B.keyOf(r), id = B.ident(r), ci = m.wilson;
+      {sorted.map(([r, m], i) => { const k = B.keyOf(r), id = B.ident(r);
         return <Item key={r.id} data-flip={r.id} href={modelHref(k)} chevron={false}
-          lead={<><span className="w-5 text-center text-[13px] text-muted-foreground tabular-nums">{key === 'accuracy' ? B.positionOf(m, all) : i + 1}</span><Logo k={k} size={30} className="ml-2 rounded-lg" /></>}
-          title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{key === 'accuracy' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
-          trail={<span className="flex flex-col items-end gap-1.5">
-            <span className="text-[15px] font-semibold tabular-nums">{show(m)}</span>
-            {key === 'accuracy' && ci && <span className="relative block h-1.5 w-14" aria-hidden="true"><i className="absolute inset-x-0 top-[2.5px] h-px bg-border" /><i className="absolute top-0.5 h-0.5 rounded-full bg-foreground/25" style={{left: cx(ci[0]), width: `calc(${cx(ci[1])} - ${cx(ci[0])})`}} /><b className="absolute top-0 h-1.5 w-[3px] -translate-x-1/2 rounded-[1px]" style={{left: cx(m.accuracy), background: B.runColor(r)}} /></span>}
-          </span>} />; })}
+          lead={<><span className="w-5 text-center text-[13px] text-muted-foreground tabular-nums">{key === 'index' ? B.positionOf(m, all) ?? '—' : i + 1}</span><Logo k={k} size={30} className="ml-2 rounded-lg" /></>}
+          title={id.name} sub={<>{id.iface && id.iface !== 'API' && <>{id.iface} · </>}{key === 'index' && rank.has(r.id) && <>{B.rankText(rank.get(r.id))} · </>}{others(m)}</>}
+          trail={<span className="text-[15px] font-semibold tabular-nums">{show(m)}</span>} />; })}
     </List></div>
-    <Notes items={[key === 'accuracy' && RANK_NOTE, B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => B.ident(r).short).join(', ')}.`, 'Tap a model for its fit by use case.']} />
+    <Notes items={[key === 'index' && RANK_NOTE, key === 'index' && disputeNote(cases), B.PARTIAL.length > 0 && `Partial, not ranked: ${B.PARTIAL.map(r => B.ident(r).short).join(', ')}.`, 'Tap a model for its fit by use case.']} />
   </>;
 }
 
@@ -385,7 +390,7 @@ function HardestRows({cases}) {
   const items = cases.map(c => ({c, st: B.caseStats(c)})).filter(x => x.st.n >= 2 && x.st.ok < x.st.n).sort((a, b) => (b.st.n - b.st.ok) / b.st.n - (a.st.n - a.st.ok) / a.st.n || b.st.n - a.st.n).slice(0, 12);
   if (!items.length) return <p className="text-sm text-muted-foreground">Every evaluated model agrees with every answer key in this selection.</p>;
   return <>
-    <List className="md:hidden">{items.map(({c, st}) => <Item key={c.id} href={rowHref(c)} wrap title={B.caseTitle(c)} sub={`${B.taskName(c.task)} · key: ${B.goldText(c)}`}
+    <List className="md:hidden">{items.map(({c, st}) => <Item key={c.id} href={rowHref(c)} wrap title={B.caseTitle(c)} sub={`${B.taskName(c.task)} · key: ${B.goldText(c)}${B.disputed(c) ? ' · key in dispute' : ''}`}
       trail={<span className="text-[13px] whitespace-nowrap text-muted-foreground tabular-nums"><span className="font-medium text-foreground">{st.ok}</span>/{st.n}</span>} />)}</List>
     <div className="overflow-hidden rounded-xl border bg-card shadow-xs max-md:hidden"><TableScroll label="Row comparison table">
       <table className="w-full text-sm">
@@ -394,7 +399,7 @@ function HardestRows({cases}) {
           <tr key={c.id} onClick={e => { if (!e.target.closest('a')) go(rowHref(c)); }} className="cursor-pointer border-b transition-colors last:border-0 hover:bg-muted/40">
             <td className="max-w-[360px] py-2.5 pl-5"><a href={rowHref(c)} className="line-clamp-2 font-medium hover:underline">{B.caseTitle(c)}</a></td>
             <td className="px-3 py-2.5 text-muted-foreground">{B.taskName(c.task)}</td>
-            <td className="px-3 py-2.5"><Badge variant="good">{B.goldText(c)}</Badge></td>
+            <td className="px-3 py-2.5"><Badge variant="good">{B.goldText(c)}</Badge>{B.disputed(c) && <Badge variant="outline" className="ml-1.5 font-normal whitespace-nowrap" title="Almost every model gives the same answer and it is not the key. The index and the rank leave this row out.">Key in dispute</Badge>}</td>
             <td className="px-3 py-2.5 text-muted-foreground">{Object.entries(st.wrong).sort((a, b) => b[1] - a[1]).map(([l, n]) => `${n}× ${l === 'null' ? 'no answer' : l.replaceAll('_', ' ')}`).join(', ')}</td>
             <td className="py-2.5 pr-5 text-right"><Strip st={st} /></td>
           </tr>))}</tbody>

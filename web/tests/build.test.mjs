@@ -44,3 +44,7 @@ test('clean model routes include completed partial evaluations', {skip: !existsS
   for (const model of data.models.filter(m => !published.has(m.id)))
     assert(!existsSync(new URL(`../site/model/${model.id}/index.html`, root)), `${model.id} should not appear as a published page`);
 });
+
+test('the explanation of the rank has a direct URL', {skip: !existsSync(new URL('../site/methodology/metrics/', root))}, () => {
+  assert(existsSync(new URL('../site/methodology/rank/index.html', root)));
+});

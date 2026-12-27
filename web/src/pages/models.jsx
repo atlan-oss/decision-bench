@@ -1,7 +1,7 @@
 import {useState} from 'react';
 import {ChevronRightIcon} from 'lucide-react';
 import * as B from '@/lib/bench';
-import {pct, pct0, ms, money, metric, plural, ciText} from '@/lib/format';
+import {pct, pct0, idx, ms, money, metric, plural, ciText} from '@/lib/format';
 import {href, modelHref, catHref, taskHref, rowHref, go as navigate} from '@/lib/route';
 import {cn} from '@/lib/utils';
 import {PageHeader, Crumbs, Section, ModelName, Logo, Fit, Meter, Stat, EmptyPage, Dash, Notes, Notice} from '@/components/common';
@@ -26,11 +26,11 @@ export function Models() {
       actions={B.RUNS.length > 1 && <Button variant="outline" asChild className="max-md:h-11 max-md:w-full max-md:rounded-xl"><a href={href('compare')}>Compare models</a></Button>} />
     <List className="md:hidden">{keys.map(k => { const m = B.M(k), run = available.find(r => B.keyOf(r) === k), mm = B.subsetMetrics(run, B.allCases);
       return <Item key={k} href={modelHref(k)} lead={<Logo k={k} size={30} className="rounded-lg" />} title={B.fullName(k)}
-        sub={[m.vendor, m.vision ? 'Text and images' : 'Text only', ms(mm.latency.p50), run.coverage?.full === false && `${run.coverage.rows_completed} rows · partial`].filter(Boolean).join(' · ')}
-        trail={<span className="text-[15px] font-semibold tabular-nums">{pct(mm.accuracy)}</span>} />; })}</List>
+        sub={[m.vendor, m.vision ? 'Text and images' : 'Text only', pct(mm.accuracy), ms(mm.latency.p50), run.coverage?.full === false && `${run.coverage.rows_completed} rows · partial`].filter(Boolean).join(' · ')}
+        trail={<span className="text-[15px] font-semibold tabular-nums">{idx(mm.index)}</span>} />; })}</List>
     <TableCard className="max-md:hidden">
       <table className="w-full text-sm">
-        <thead><tr className="border-b"><th className={TH}>Model</th><th className={TH}>Vendor</th><th className={TH}>Interface</th><th className={TH}>Model name sent</th><th className={TH}>Input</th><th className={cn(TH, 'text-right')}>Accuracy</th><th className={cn(TH, 'text-right')}>Latency</th><th className={cn(TH, 'text-right')}>$ / 1k rows</th></tr></thead>
+        <thead><tr className="border-b"><th className={TH}>Model</th><th className={TH}>Vendor</th><th className={TH}>Interface</th><th className={TH}>Model name sent</th><th className={TH}>Input</th><th className={cn(TH, 'text-right')} title="Decision index: the models are in this order">Index</th><th className={cn(TH, 'text-right')}>Accuracy</th><th className={cn(TH, 'text-right')}>Latency</th><th className={cn(TH, 'text-right')}>$ / 1k rows</th></tr></thead>
         <tbody>{keys.map(k => { const m = B.M(k), run = available.find(r => B.keyOf(r) === k), mm = B.subsetMetrics(run, B.allCases);
           return <tr key={k} onClick={go(modelHref(k))} className="cursor-pointer border-b last:border-0 hover:bg-muted/40">
             <td className={TD}><ModelName k={k} />{run.coverage?.full === false && <Badge variant="secondary" className="mt-1">{run.coverage.rows_completed} rows · partial</Badge>}</td>
@@ -38,7 +38,8 @@ export function Models() {
             <td className={cn(TD, 'text-muted-foreground')}>{m.iface}</td>
             <td className={TD}><code className="text-muted-foreground">{m.api_model}</code></td>
             <td className={TD}><Badge variant={m.vision ? 'brand' : 'secondary'}>{m.vision ? 'Text and images' : 'Text only'}</Badge></td>
-            <td className={cn(TD, 'text-right font-medium tabular-nums')}>{pct(mm.accuracy)}</td>
+            <td className={cn(TD, 'text-right font-medium tabular-nums')}>{idx(mm.index)}</td>
+            <td className={cn(TD, 'text-right tabular-nums')}>{pct(mm.accuracy)}</td>
             <td className={cn(TD, 'text-right tabular-nums')}>{ms(mm.latency.p50)}</td>
             <td className={cn(TD, 'text-right tabular-nums')}>{money(mm.costPer1k)}</td>
           </tr>; })}</tbody>

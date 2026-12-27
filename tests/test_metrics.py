@@ -1,5 +1,7 @@
 import unittest
 
+from decision_bench import metrics
+
 from decision_bench.metrics import (attempt_totals, consolidate_attempts, paired_comparison, quantile, reliability,
                                     risk_coverage, summarize, wilson)
 
@@ -90,6 +92,18 @@ class Metrics(unittest.TestCase):
         total = attempt_totals([{"attempt_id": "a", "case_id": "c", "event": "started"}])
         self.assertIsNone(total["cost_usd"])
         self.assertEqual((total["cost_coverage"], total["incomplete_attempts"]), (0, 1))
+
+
+class DecisionIndex(unittest.TestCase):
+    def test_a_wrong_answer_costs_most_when_the_model_was_sure_of_it(self):
+        five = lambda wrong_at: [(i != wrong_at, p) for i, p in enumerate((.99, .97, .9, .8, .6))]
+        self.assertEqual([round(100 * metrics.decision_index(five(at)), 2) for at in (2, 4, 0)], [84.33, 96.0, 54.33])
+
+    def test_answers_with_the_same_probability_share_one_accuracy(self):
+        self.assertEqual(metrics.decision_index([(True, .5), (False, .5), (True, .1)]),
+                         metrics.decision_index([(False, .5), (True, .5), (True, .1)]))
+        self.assertIsNone(metrics.decision_index([]))
+
 
 
 if __name__ == "__main__":

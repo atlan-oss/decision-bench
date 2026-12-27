@@ -19,6 +19,52 @@ def run_args(**kw):
     return argparse.Namespace(**base)
 
 
+class VendorRuns(unittest.TestCase):
+    def test_the_site_data_says_which_results_are_vendor_runs(self):
+        with fixtures.repo() as root:
+            models = json.loads((root / "config/models.json").read_text())
+            first = models["models"][0]["id"]
+            models["models"][0]["vendor_run"] = "reproduced-from-weights"
+            (root / "config/models.json").write_text(json.dumps(models))
+            report.build()
+            by_id = {m["id"]: m["vendor_run"] for m in json.loads((root / "site/data.json").read_text())["models"]}
+            self.assertEqual(by_id.pop(first), "reproduced-from-weights")
+            self.assertEqual(set(by_id.values()), {None})
+
+
+class LeaderboardOrder(unittest.TestCase):
+    def published(self, model_id, sure_of_the_wrong_answer):
+        confidence = (.9, .6, .3) if sure_of_the_wrong_answer else (.3, .6, .9)
+        predictions = [{"row_id": row, "task": "T", "gold": "a", "answer": "b" if row == "r1" else "a",
+                        "probabilities": {"a" if row != "r1" else "b": p, "b" if row != "r1" else "a": 1 - p}}
+                       for row, p in zip(("r1", "r2", "r3"), confidence)]
+        metadata = {"model": {"id": model_id}, "corpus": {"sha256": load_manifest()["sha256"]},
+                    "coverage": {"full": True}, "run": {"completed_at": None}}
+        scores = {"overall": {"accuracy": 2 / 3, "wilson95": [0, 1], "correct": 2, "rows": 3, "errors": 0},
+                  "cost": {"usd": None, "coverage": 0, "per_1000_rows_usd": None}, "latency_ms": {"p50": None}}
+        return metadata, predictions, scores
+
+    def test_the_order_is_the_decision_index_without_the_disputed_rows(self):
+        with fixtures.repo() as root:
+            published = [self.published("a-sure-when-wrong", True), self.published("b-unsure-when-wrong", False)]
+            board = results.leaderboard("mini", published)["models"]
+            self.assertEqual([m["model_id"] for m in board], ["b-unsure-when-wrong", "a-sure-when-wrong"])
+            self.assertGreater(board[0]["index"], board[1]["index"])
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r1": "why"}}))
+            self.assertEqual([m["index"] for m in results.leaderboard("mini", published)["models"]], [1, 1])
+
+
+class DisputedRows(unittest.TestCase):
+    def test_the_site_data_lists_the_rows_whose_key_is_in_dispute(self):
+        with fixtures.repo() as root:
+            self.assertEqual(report.build()["disputed_rows"], [])
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"r2": "why"}}))
+            self.assertEqual(report.build()["disputed_rows"], ["r2"])
+            self.assertEqual(json.loads((root / "site/viewer.json").read_text())["disputed_rows"], ["r2"])
+            (root / "config/disputed_rows.json").write_text(json.dumps({"mini": {"no-such-row": "why"}}))
+            self.assertEqual(cli.main(["validate"]), 2)
+
+
 class EmptyResults(unittest.TestCase):
     def test_report_works_with_no_results(self):
         with fixtures.repo() as root:

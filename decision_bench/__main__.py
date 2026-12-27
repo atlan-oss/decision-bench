@@ -12,6 +12,7 @@ def cmd_validate(args):
     cases, manifest = corpus.load_cases(), corpus.load_manifest()
     corpus.validate_against_manifest(cases, manifest)
     models = config.load_models()
+    config.load_disputed(manifest.get("suite"), cases)
     problems = results.check_published(cases, manifest)
     out = {"suite": manifest.get("suite"), "version": manifest.get("version"), "sha256": manifest["sha256"],
            "rows": len(cases), "tasks": len({c["task"] for c in cases}),
@@ -58,6 +59,39 @@ def cmd_leaderboard(args):
     return 0
 
 
+def cmd_compare(args):
+    from . import config, corpus, verdict
+    from .results import leaderboard, load_published
+    if not args.margin >= 0:
+        raise ValueError("--margin must be 0 or more")
+    manifest = corpus.load_manifest()
+    published = load_published(manifest["suite"])
+    board = {r["model_id"]: r for r in leaderboard(manifest["suite"], published, manifest)["models"]}
+    asked = [m.strip() for m in (args.candidates or "").split(",") if m.strip()]
+    wanted = asked or sorted(board.keys() - {args.incumbent})
+    missing = [m for m in [args.incumbent, *wanted] if m not in board]
+    if missing:
+        raise ValueError(f"no published results for {', '.join(missing)}")
+    by_row = {meta["model"]["id"]: {p["row_id"]: p for p in predictions} for meta, predictions, _ in published}
+    disputed = config.load_disputed(manifest["suite"], corpus.load_cases())
+    price = lambda model: board[model]["cost_per_1000_rows_usd"]
+    partial = lambda model: not (board[model]["corpus_current"] and board[model]["full_coverage"])
+    rows = [(m, verdict.compare(by_row[args.incumbent], by_row[m], args.margin, disputed)) for m in wanted]
+    rows.sort(key=lambda r: (verdict.ORDER.index(r[1]["verdict"]), price(r[0]) is None, price(r[0]) or 0))
+    print(f"Candidates against {args.incumbent} (in use){', a partial run or an older corpus' * partial(args.incumbent)}. "
+          f"Gap: errors per 100 decisions, candidate minus incumbent, with its one-sided 95% bounds. "
+          f"Margin: {args.margin:g} points. Labels: rows where the two answers differ. Rows: rows compared.")
+    print(f"{'model':<28} {'verdict':<12} {'gap':>6} {'low':>6} {'high':>6} {'labels':>6} {'rows':>5} {'$/1k':>8} {'p50 ms':>7}  note")
+    for model, v in rows:
+        p50 = board[model]["latency_p50_ms"]
+        notes = [f"about {v['rows_to_decide']} rows can decide it"] if v["rows_to_decide"] else []
+        notes += ["partial or older corpus"] if partial(model) else []
+        print(f"{model:<28} {v['verdict']:<12} {v['gap']:>+6.2f} {v['low']:>+6.2f} {v['high']:>+6.2f} {v['differ']:>6} "
+              f"{v['rows']:>5} {'n/a' if price(model) is None else format(price(model), '.3f'):>8} "
+              f"{'n/a' if p50 is None else format(p50, '.0f'):>7}  {'; '.join(notes)}")
+    return 0
+
+
 def cmd_report(args):
     from .report import build
     build(include_runs=args.include_runs)
@@ -100,6 +134,11 @@ def parser():
     pub.add_argument("--force", action="store_true", help="Publish an incomplete or partial run anyway")
     pub.set_defaults(fn=cmd_publish)
     sub.add_parser("leaderboard", help="Rebuild results/<suite>/leaderboard.*").set_defaults(fn=cmd_leaderboard)
+    c = sub.add_parser("compare", help="Verdict for each candidate against the model in use, from published results")
+    c.add_argument("--incumbent", required=True, help="Model id of the model in use")
+    c.add_argument("--candidates", help="Comma-separated model ids (default: every other published model)")
+    c.add_argument("--margin", type=float, default=3.0, help="Loss in points that is acceptable (default 3)")
+    c.set_defaults(fn=cmd_compare)
     rep = sub.add_parser("report", help="Build site/ data from results/")
     rep.add_argument("--include-runs", action="store_true", help="Also show local runs/ (preview in-progress runs)")
     rep.set_defaults(fn=cmd_report)
