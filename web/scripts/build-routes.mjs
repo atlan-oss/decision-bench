@@ -32,7 +32,7 @@ for (const run of (data?.runs || []).filter(run => String(run.status || '').star
   add(`model/${id(modelId)}`, model.label || modelId);
 }
 for (const dataset of datasets?.datasets || []) add(`data/${id(dataset.id)}`, dataset.name || dataset.id);
-for (const section of ['what', 'rows', 'sees', 'metrics', 'verdict', 'limits', 'submit']) add(`methodology/${section}`, 'Methodology');
+for (const section of ['what', 'rows', 'sees', 'rank', 'metrics', 'verdict', 'limits', 'submit']) add(`methodology/${section}`, 'Methodology');
 
 const esc = text => text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('"', '&quot;');
 for (const [path, title] of routes) {

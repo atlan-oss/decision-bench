@@ -166,6 +166,7 @@ function Banner({route}) {
             <p className="mb-4 font-mono text-[11px] tracking-[.08em] text-muted-foreground uppercase md:mb-5"><span className="max-md:hidden">Decision Bench · </span>{B.man().version} · real records, open licences</p>
             <h1 className="max-w-[16ch] font-pixel text-4xl leading-[1.02] uppercase sm:text-5xl lg:text-[52px]">Can a small model make <em className="text-brand not-italic">this decision</em> for you?</h1>
             <p className="mt-5 max-w-[48ch] text-base leading-relaxed text-foreground/75">Route a ticket, spot an injection, check a contract: real records from <Link href="/data">open datasets</Link>, each answered by its source, never by a model.</p>
+            <p className="mt-3 max-w-[48ch] text-sm leading-relaxed text-muted-foreground">Models are ranked by the decision index: a model scores high when it is right where it is sure. <Link href="/methodology/rank">How the rank works</Link></p>
             <dl className="mt-7 flex gap-y-4 divide-x sm:mt-8 sm:flex-wrap">
               {stat('rows', num(rows), imgs ? `${num(imgs)} with images` : '')}{stat('tasks', B.taskOrder().length)}{stat(models ? 'models' : 'configured', models || configured)}{stat('datasets', B.DATASETS.length)}
             </dl>

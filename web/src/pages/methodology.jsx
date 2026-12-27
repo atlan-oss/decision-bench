@@ -1,7 +1,7 @@
 import {useEffect} from 'react';
 import {ChartColumnIcon, DatabaseIcon, DownloadIcon, ScaleIcon, ScrollTextIcon} from 'lucide-react';
 import * as B from '@/lib/bench';
-import {num} from '@/lib/format';
+import {num, idx} from '@/lib/format';
 import {PageHeader, Stat, Fit, Logo} from '@/components/common';
 import {Code} from '@/components/record';
 import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from '@/components/ui/accordion';
@@ -9,8 +9,7 @@ import {Accordion, AccordionContent, AccordionItem, AccordionTrigger} from '@/co
 const A = ({href, children}) => <a href={href} target={href.startsWith('#') ? undefined : '_blank'} rel="noopener" className="text-brand underline-offset-4 hover:underline">{children}</a>;
 const Terms = ({items}) => <dl className="grid gap-x-6 gap-y-3 sm:grid-cols-[max-content_minmax(0,1fr)]">{items.map(([k, v]) => <div key={typeof k === 'string' ? k : v} className="contents"><dt className="font-medium text-foreground">{k}</dt><dd className="text-foreground/80 max-sm:mb-2">{v}</dd></div>)}</dl>;
 const METRICS = [
-  ['Decision index', 'The rank. The model answers only the share of rows it is most sure of, and the index is its accuracy averaged over every share, from its surest answer to all rows, on a scale of 0 to 100. A wrong answer costs most when the model was sure of it. Only the order of the stated probabilities counts, not their size; answers with the same probability share one accuracy, and no answer is the least sure. The # column is the order by the index.'],
-  ['Rows in dispute', 'A row where at least 9 in 10 of the models scored on it give the same answer, and that answer is not the key. The key is probably wrong, and the model most sure of the common answer would lose the most. The index, the rank range and the pair verdicts leave these rows out; accuracy still counts them as wrong. The rule needs at least ten models.'],
+  ['Decision index', 'The rank: the accuracy of a model averaged over every share of its answers, surest first, on a scale of 0 to 100. How the rank works, above, has the steps and an example.'],
   ['Accuracy', 'Share of rows answered as the key does; no answer counts as wrong. Shown with a Wilson 95% interval. A model that gives every answer the same probability has an index equal to its accuracy.'],
   ['Rank range', 'The places a model could hold at 95% confidence (Mogstad et al., Inference for Ranks). The index of each pair of models is compared on the rows both were scored on, with rows resampled within their task, so the range holds for these tasks. Each range is for one model: two ranges can overlap even when one model is reliably ahead of the other.'],
   ['vs and Compare', 'One pair at a time, from the same draws as the rank range: the gap in the index on the rows both models were scored on, called ahead or behind only when its 95% interval, adjusted for comparing each model with all the others, excludes zero. A pair reads the same from either model and never claims a gap that either rank range does not. Next to it, the rows only one of the two got right. Compare also asks whether the accuracy gap would hold on new tasks, with an interval that resamples whole tasks: it is wider, so a pair can be reliably apart on these tasks and still uncertain on new ones.'],
@@ -21,6 +20,37 @@ const METRICS = [
   ['Cost per 1,000 rows', 'Provider-reported cost where the endpoint returns it, else tokens priced at the list prices recorded with the run.'],
   ['Tokens', 'Input and output tokens per row.'],
 ];
+
+/* Five answers, surest first, as [correct, questions, probability], with one wrong answer at the given position. */
+const fiveAnswers = wrongAt => [.99, .97, .9, .8, .6].map((p, i) => [i === wrongAt ? 0 : 1, 1, p]);
+function Rank() {
+  const example = fiveAnswers(2), out = B.allCases.filter(B.disputed).length, th = 'py-1.5 pr-6 font-medium', td = 'py-1.5 pr-6 tabular-nums';
+  let right = 0;
+  return <>
+    <p>The order of the leaderboard is the decision index. It asks one thing of a model: when it is sure, is it right?</p>
+    <ol className="mt-3 list-decimal space-y-1.5 pl-5 marker:text-muted-foreground/60">
+      <li>Take the rows the model was scored on, without the rows whose key is in dispute.</li>
+      <li>For each row, note whether the answer was right, and the probability the model gave its answer. No valid answer counts as a probability of 0.</li>
+      <li>Sort the answers from the most sure to the least sure.</li>
+      <li>Work out the accuracy of the first answer, of the first two, and so on to all of them.</li>
+      <li>The index is the average of those accuracies, times 100.</li>
+    </ol>
+    <p className="mt-4 font-medium text-foreground">An example with five answers</p>
+    <table className="mt-2 text-left text-sm">
+      <thead><tr className="border-b text-muted-foreground"><th className={th}>Position</th><th className={th}>Probability</th><th className={th}>Right?</th><th className={th}>Accuracy so far</th></tr></thead>
+      <tbody>{example.map(([ok, , p], i) => { right += ok; return <tr key={p} className="border-b last:border-0"><td className={td}>{i + 1}</td><td className={td}>{p.toFixed(2)}</td><td className={td}>{ok ? 'yes' : 'no'}</td><td className={td}>{right}/{i + 1} = {(right / (i + 1)).toFixed(2)}</td></tr>; })}</tbody>
+    </table>
+    <p className="mt-3">The index is the average of the last column, times 100: {idx(B.decisionIndex(example))}. The accuracy is 80%. With the wrong answer in the last position the index is {idx(B.decisionIndex(fiveAnswers(4)))}; with it in the first position, {idx(B.decisionIndex(fiveAnswers(0)))}. The accuracy is 80% in all three.</p>
+    <p className="mt-4 font-medium text-foreground">What to know when you read it</p>
+    <ul>
+      <li>Only the order of the probabilities counts, not their size.</li>
+      <li>Answers with the same probability share one accuracy. A model that gives every answer the same probability has an index equal to its accuracy.</li>
+      <li>A wrong answer costs most when the model was sure of it. On about 1,000 rows, a wrong answer at position 200 costs about 0.15 points; one at position 1,000 costs less than 0.01.</li>
+      <li>Good models are near 100, because they are right on almost every answer they are sure of. A model with 96% accuracy can reach at most about 99.9. Read the second decimal and the rank range, which says how many places the rows can tell apart.</li>
+      <li>A key is in dispute when at least 9 in 10 of the models scored on a row give the same answer and it is not the key. The key is probably wrong, and the model most sure of the common answer would lose the most. The index, the rank range and the pair verdicts leave these rows out{out > 0 && <> ({num(out)} now)</>}; accuracy still counts them as wrong. The rule needs at least ten models.</li>
+    </ul>
+  </>;
+}
 
 export function Methodology({id}) {
   const rows = B.allCases.length, imgs = B.allCases.filter(c => B.isImageTask(c.task)).length, prompt = B.data.prompt?.system || '';
@@ -38,7 +68,8 @@ export function Methodology({id}) {
       <p>The record, the task instruction and the options in a fixed per-row shuffled order. Never the answer, the rationale, the title or the source. Vision models also receive the row's images; text-only models receive the text rendering instead, and the site marks which was used.</p>
       <p>API models use a chat completions endpoint with a JSON schema response format where supported. CLI models run in an empty directory with tools disabled. A response cut off by the token limit, a refusal, a tool call or invalid JSON is <em>no answer</em>: counted as wrong, reported separately.</p>
       {prompt && <div className="mt-4"><div className="mb-2 text-xs font-medium text-muted-foreground">System prompt sent with every request · {B.data.prompt?.version}</div><Code wrap>{prompt}</Code></div>}</>],
-    ['metrics', 'Metrics', 'Accuracy with intervals, calibration, latency and cost', <Terms items={METRICS} />],
+    ['rank', 'How the rank works', 'The decision index, step by step, with an example', <Rank />],
+    ['metrics', 'Metrics', 'The index, accuracy with intervals, calibration, latency and cost', <Terms items={METRICS} />],
     ['verdict', 'The fit verdict', 'Fits, Risky or Not fit, computed from the numbers', <>
       <Terms items={[[<Fit v={{k: 'ok', t: 'Fits'}} />, 'Accuracy at or above 90% with the whole 95% interval above 85%.'], [<Fit v={{k: 'risk', t: 'Risky'}} />, 'Accuracy above 80%.'], [<Fit v={{k: 'no', t: 'Not fit'}} />, 'Accuracy below 80%.'], [<Fit v={{k: 'na', t: 'Not run'}} />, 'The model was not sent those rows.']]} />
       <p className="mt-4">Computed from the numbers, never written by hand; a starting point, not a guarantee.</p></>],
