@@ -155,3 +155,14 @@ test('rows in dispute count for accuracy and not for the index or the rank', () 
   assert.equal(B.subsetMetrics(a, B.allCases).index, B.subsetMetrics(a, kept).index);
   assert.equal(B.versus(B.RUNS, B.allCases, a.id).get(b.id).rows, kept.filter(c => B.result(a.id, c.id) && B.result(b.id, c.id)).length);
 });
+
+test('the index in the generated leaderboard files is the index on the site', () => {
+  const data = JSON.parse(readFileSync(new URL('../../site/data.json', import.meta.url), 'utf8'));
+  B.init(data, {});
+  const runs = [...B.RUNS, ...B.PARTIAL];
+  assert.equal(data.leaderboard.length, runs.length);
+  for (const entry of data.leaderboard) {
+    const site = B.subsetMetrics(runs.find(r => B.keyOf(r) === entry.model_id), B.allCases).index;
+    assert.ok(Math.abs(entry.index - site) < 1e-9, `${entry.model_id}: ${entry.index} in the file, ${site} on the site`);
+  }
+});

@@ -34,6 +34,20 @@ def wilson(successes, n, z=1.96):
     return [max(0, center - radius), min(1, center + radius)]
 
 
+def decision_index(rows):
+    """The decision index, 0 to 1, of rows (correct, confidence): accuracy averaged over every share of the rows,
+    surest first. Rows with the same confidence share one accuracy. See docs/protocol.md."""
+    by_confidence = defaultdict(list)
+    for correct, confidence in rows:
+        by_confidence[confidence].append(correct)
+    seen = right = area = 0
+    for confidence in sorted(by_confidence, reverse=True):
+        asked, hit = len(by_confidence[confidence]), sum(by_confidence[confidence])
+        area += sum((right + j * hit / asked) / (seen + j) for j in range(1, asked + 1))
+        seen, right = seen + asked, right + hit
+    return area / seen if seen else None
+
+
 def reliability(scores, bins=10):
     points = []
     valid = [s for s in scores if s.get("confidence") is not None]
