@@ -1,0 +1,77 @@
+{
+  "schema_version": 1,
+  "suite": "bench-v4",
+  "model": {
+    "id": "zils-zeppelin-v1",
+    "label": "Zils Zeppelin v1",
+    "short_label": "Zeppelin v1",
+    "vendor": "Zils",
+    "provider": "laya",
+    "color": "#4942c7",
+    "vision": true,
+    "api_model": "zils-ai/zeppelin-v1",
+    "resolved_models": [
+      "zils-ai/zeppelin-v1"
+    ]
+  },
+  "decision_pricing": null,
+  "request": {},
+  "pricing": null,
+  "prompt_version": "choice-v1",
+  "corpus": {
+    "version": "1.0",
+    "sha256": "3599baea0d9c7e4e3d86c8b06af96e6850edca037b334bbc6b4e1a0033021725",
+    "current": true
+  },
+  "harness": {
+    "version": "0.3.0",
+    "git_commit": null,
+    "git_dirty": null,
+    "git_commits": []
+  },
+  "run": {
+    "run_id": "zils-zeppelin-v1-r1",
+    "status": "completed",
+    "created_at": "2026-12-23T22:20:57.466996+00:00",
+    "completed_at": "2026-12-23T22:30:46.733145+00:00",
+    "published_at": "2026-12-23T22:57:25.792064+00:00",
+    "executions": 1,
+    "jobs": 1,
+    "timeout_seconds": 180,
+    "max_attempts": 2,
+    "endpoint_id": "endpoint-a644fe99a419",
+    "platform": {
+      "os": "Linux",
+      "python": "3.12.3"
+    },
+    "network_baseline": {
+      "probes": 5,
+      "dns_ms": 0.00613299198448658,
+      "tcp_connect_ms": 0.030206050723791122,
+      "tls_handshake_ms": null
+    }
+  },
+  "coverage": {
+    "rows_in_corpus": 1071,
+    "rows_selected": 1071,
+    "rows_completed": 1071,
+    "rows_ok": 1071,
+    "rows_error": 0,
+    "full": true
+  },
+  "totals": {
+    "correct": 1025,
+    "accuracy": 0.9570494864612512,
+    "wilson95": [
+      0.9431854508678377,
+      0.9676464335698323
+    ],
+    "errors": 0,
+    "cost_usd": null,
+    "cost_coverage": 0.0,
+    "input_tokens": 3241329,
+    "output_tokens": 0,
+    "latency_p50_ms": 425.5984859773889,
+    "server_time_p50_ms_estimate": 425.53194088395685
+  }
+}

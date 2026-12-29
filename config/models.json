@@ -1182,6 +1182,17 @@
         "revision": "e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729"
       },
       "notes": "MOBIUS-1 (30B), open weights under Apache-2.0 at huggingface.co/vllm-sr/mobius-1, called through vLLM Semantic Router's free hosted System One API (a key from its public, account-free key flow). The API serves Hub revision e17c4ecd996d9f798a9ac6d5f3c2544ee79ea729 in BF16 with an FP32 readout, and the adapter checks the returned model and that revision on every answer. Text and image evidence (images sent as data URIs); native choice probabilities from one read of the state. Answers can move slightly with the requests batched with them (the API reports its numerics as approximate). The API is free for research and evaluation and lists no price, so cost is unknown, not zero."
+    },
+    {
+      "id": "zils-zeppelin-v1",
+      "label": "Zils Zeppelin v1",
+      "short_label": "Zeppelin v1",
+      "vendor": "Zils",
+      "provider": "laya",
+      "model": "zils-ai/zeppelin-v1",
+      "vision": true,
+      "color": "#4942c7",
+      "notes": "Open-weight 50/50 cross-family multimodal decision ensemble (zils-ai/zeppelin-v1): 50% zils-ai/z3-weekly (2026-w52, Qwen3.8-27B Bittensor Subnet 127 weekly soup, rev 1eec8d67cd503b99c397801c33f2f1d5e0cdeb61, BF16 with native vision tower, calibrated temperature 1.359356390878526) + 25% part-k78 + 25% part-soup (decisionmodels/REAX-1.5-Pro rev 7ac4211fed83409d9bd100e8de40b2253e8d1bb9, Gemma-4 31B NVFP4 text projections with BF16 vision towers via karpo-decision). Served locally on 1x NVIDIA RTX PRO 6000 (96 GB) via scripts/serve_zeppelin_v1.py; text and image evidence, native choice probabilities in one forward pass per part. GPU time is an infrastructure cost and is not recorded as token pricing."
     }
   ],
   "logos": {
@@ -1215,6 +1226,7 @@
     "Upstage": "upstage.ai",
     "Z.AI": "z.ai",
     "Decision Models": "decisionmodels.io",
-    "vLLM Semantic Router": "vllm-sr.ai"
+    "vLLM Semantic Router": "vllm-sr.ai",
+    "Zils": "zils.ai"
   }
 }
